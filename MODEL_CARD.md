@@ -8,8 +8,10 @@
 
 | 模型 ID | 基础模型 | 许可 | 量化方式 | 词表裁剪 | 压缩包体积 | `model.onnx` 体积 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `bge-small-zh-v15` | `BAAI/bge-small-zh-v1.5` | **MIT** | `INT8-full`（MatMul + Gemm + Gather） | `21,128 -> 5,483` | `13,557,120` B (12.93 MB) | `16,025,051` B |
-| `minirbt-h256` | `hfl/minirbt-h256` | **Apache-2.0** | `INT8`（MatMul + Gemm） | `21,128 -> 5,483` | `10,140,456` B (9.67 MB) | `11,251,564` B |
+| `bge-small-zh-v15` ★ | `BAAI/bge-small-zh-v1.5` | **MIT** | `INT8-full`（MatMul + Gemm + Gather） | `21,128 -> 5,483` | `13,557,120` B (12.93 MB) | `16,025,051` B |
+| `minirbt-h256` ★ | `hfl/minirbt-h256` | **Apache-2.0** | `INT8`（MatMul + Gemm） | `21,128 -> 5,483` | `10,140,456` B (9.67 MB) | `11,251,564` B |
+| `minirbt-h288` | `hfl/minirbt-h288` | **Apache-2.0** | `INT8-full`（MatMul + Gemm + Gather） | `21,128 -> 5,483` | `6,816,663` B (6.50 MB) | `8,111,503` B |
+| `hfl-rbt3` | `hfl/rbt3` | **Apache-2.0** | `INT8-full`（MatMul + Gemm + Gather） | `21,128 -> 5,483` | `22,360,832` B (21.32 MB) | `26,201,294` B |
 
 完整 SHA-256 校验值见 [models/manifest.json](models/manifest.json)。
 
@@ -55,7 +57,7 @@
 | `bge-small-zh-v15`（`INT8-full`） | `163–167 ms` | `15.7 ms` | `9.8 ms` | `6.4 ms` | `15.5 ms` | `+47.5 MB` |
 | `minirbt-h256`（`INT8`） | `192–237 ms` | `8.6 ms` | `6.5 ms` | `5.0 ms` | `8.5 ms` | `+36.0 MB` |
 
-其余已训练候选模型（`minirbt-h288`、`hfl/rbt3`、`uer/chinese_roberta_L-4_H-256`、`uer/chinese_roberta_L-4_H-512`）、离线 `Qwen2.5` 教师评测、ONNX 量化对比及全部 36 组 GM1901 原始测速记录均归档在 [results/](results/)。请注意：`uer/*` 仓库未在 Hugging Face 显式声明 license，**不建议**对外分发其衍生权重。
+其余已训练候选模型（`minirbt-h288`、`hfl/rbt3`、`uer/chinese_roberta_L-2_H-128`、`uer/chinese_roberta_L-4_H-256`、`uer/chinese_roberta_L-4_H-512`）、离线 `Qwen2.5` 教师评测、ONNX 量化对比及全部 36 组 GM1901 原始测速记录均归档在 [results/](results/)。请注意：`uer/*` 仓库未在 Hugging Face 显式声明 license，**不建议**对外分发其衍生权重。
 
 ## 局限性与安全建议
 

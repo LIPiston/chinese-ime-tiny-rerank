@@ -20,5 +20,27 @@
     "vocabSha256": "79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb",
     "license": "Apache-2.0",
     "sourceModel": "hfl/minirbt-h256"
+  },
+  "minirbt-h288": {
+    "zipFile": "minirbt-h288-v1.zip",
+    "zipBytes": 6816663,
+    "zipSha256": "409c199c0fc6a9da616bd3dbdfb996f2eed47bf3adf3fc35adf49c6cfcf1a495",
+    "modelBytes": 8111503,
+    "modelSha256": "ce7512188992dc8343439ae957432f608483c391a6bdd6551662d4617d0ccc44",
+    "vocabBytes": 21808,
+    "vocabSha256": "79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb",
+    "license": "Apache-2.0",
+    "sourceModel": "hfl/minirbt-h288"
+  },
+  "hfl-rbt3": {
+    "zipFile": "hfl-rbt3-v1.zip",
+    "zipBytes": 22360832,
+    "zipSha256": "49936d468ac64b8920049c9a2f1252937e3ac652ad09c75eeeec829b8ec020be",
+    "modelBytes": 26201294,
+    "modelSha256": "c53852f808099ccdd73a4bc3ac92e5e606c2151e5af831f425a0848e7ef66fd5",
+    "vocabBytes": 21808,
+    "vocabSha256": "79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb",
+    "license": "Apache-2.0",
+    "sourceModel": "hfl/rbt3"
   }
 }

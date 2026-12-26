@@ -23,7 +23,7 @@
 │   └── manifest.json          # Release 模型包体积、SHA-256 与许可清单
 ├── results/
 │   ├── gm1901_bench.jsonl     # 36 组骁龙 855（GM1901）真机测速原始数据
-│   ├── training/              # 6 个已训练模型的 summary.json
+│   ├── training/              # 7 个已训练模型的评测 JSON（含 l2-h128 日志重建）
 │   ├── onnx-export/           # 4 个显式许可模型的 ONNX 导出与 900 例评测报告
 │   └── teacher-tune/          # 3 个离线 Qwen2.5 教师在 train-tune 上的报告
 ├── bench/
@@ -48,17 +48,17 @@
 
 | 压缩包 | 基础模型 | 许可 | 量化方式 | Zip 体积 | Zip SHA-256 |
 | --- | --- | --- | --- | --- | --- |
-| `bge-small-zh-v15-v1.zip` | `BAAI/bge-small-zh-v1.5` | **MIT** | `INT8-full` | `13,557,120` B (12.93 MB) | `d1c8aaa667753229b1d95cb5fdbfb370881b340a7a4193a425485a1d721e822d` |
-| `minirbt-h256-v1.zip` | `hfl/minirbt-h256` | **Apache-2.0** | `INT8` (MatMul+Gemm) | `10,140,456` B (9.67 MB) | `a6c1ad6b4cabeea5b68124e164d8935192c346fa03148eafe5b2c39fba78b8ed` |
+| `bge-small-zh-v15-v1.zip` ★ | `BAAI/bge-small-zh-v1.5` | **MIT** | `INT8-full` | `13,557,120` B (12.93 MB) | `d1c8aaa667753229b1d95cb5fdbfb370881b340a7a4193a425485a1d721e822d` |
+| `minirbt-h256-v1.zip` ★ | `hfl/minirbt-h256` | **Apache-2.0** | `INT8` (MatMul+Gemm) | `10,140,456` B (9.67 MB) | `a6c1ad6b4cabeea5b68124e164d8935192c346fa03148eafe5b2c39fba78b8ed` |
+| `minirbt-h288-v1.zip` | `hfl/minirbt-h288` | **Apache-2.0** | `INT8-full` | `6,816,663` B (6.50 MB) | `409c199c0fc6a9da616bd3dbdfb996f2eed47bf3adf3fc35adf49c6cfcf1a495` |
+| `hfl-rbt3-v1.zip` | `hfl/rbt3` | **Apache-2.0** | `INT8-full` | `22,360,832` B (21.32 MB) | `49936d468ac64b8920049c9a2f1252937e3ac652ad09c75eeeec829b8ec020be` |
 
-包内文件校验：
+包内文件校验（`vocab-pruned.txt` 均为 `21,808` B，SHA-256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb`）：
 
-- `bge-small-zh-v15-v1.zip`：
-  - `model.onnx`：`16,025,051` B，SHA-256 `cbc6fce40b47e9c08600a61024748ed9ff30af88e059b6957760115345290d9c`
-  - `vocab-pruned.txt`：`21,808` B，SHA-256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb`
-- `minirbt-h256-v1.zip`：
-  - `model.onnx`：`11,251,564` B，SHA-256 `873d257c6468647f6b8976a866a2ae2a09a0af02d3398b766e1f44c550e48036`
-  - `vocab-pruned.txt`：`21,808` B，SHA-256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb`
+- `bge-small-zh-v15-v1.zip`：`model.onnx` `16,025,051` B，SHA-256 `cbc6fce40b47e9c08600a61024748ed9ff30af88e059b6957760115345290d9c`
+- `minirbt-h256-v1.zip`：`model.onnx` `11,251,564` B，SHA-256 `873d257c6468647f6b8976a866a2ae2a09a0af02d3398b766e1f44c550e48036`
+- `minirbt-h288-v1.zip`：`model.onnx` `8,111,503` B，SHA-256 `ce7512188992dc8343439ae957432f608483c391a6bdd6551662d4617d0ccc44`
+- `hfl-rbt3-v1.zip`：`model.onnx` `26,201,294` B，SHA-256 `c53852f808099ccdd73a4bc3ac92e5e606c2151e5af831f425a0848e7ef66fd5`
 
 ## 实测基准数据
 
@@ -87,7 +87,7 @@
 
 推荐发布包为 **`bge-small-zh-v15`（MIT）** 与 **`minirbt-h256`（Apache-2.0）**。各模型完整 JSON 见 [results/training/](results/training/)。
 
-> **许可提示**：`uer/*` 仓库未在 Hugging Face 显式声明 license，此处仅收录评测指标作为研究参考，**不建议**直接作为已审查权重对外分发。（源目录中未见 `l2-h128` 的 `summary.json`。）
+> **许可提示**：`uer/*` 仓库未在 Hugging Face 显式声明 license，此处仅收录评测指标作为研究参考，**不建议**直接作为已审查权重对外分发。`l2-h128` 评测 JSON 由训练日志 `task-241.log` 重建。
 
 | 实验 ID | 基础模型 | 许可状态 | 参数量 | `train-tune` | 叠加 `m>=1.0` | 叠加 `m>=2.0` | 叠加 `m>=3.0` | 叠加 `m>=4.0` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -97,6 +97,7 @@
 | `hfl-rbt3` | `hfl/rbt3` | **Apache-2.0** | `38.48M` | `92.13%` | `840/900` (`+46/-8`) | `839/900` (`+39/-2`) | `835/900` (`+34/-1`) | `823/900` (`+21/-0`) |
 | `l4-h512` | `uer/chinese_roberta_L-4_H-512` | HF 未标注许可（仅供参考） | `23.95M` | `91.47%` | `839/900` (`+45/-8`) | `835/900` (`+38/-5`) | `829/900` (`+29/-2`) | `821/900` (`+21/-2`) |
 | `l4-h256` | `uer/chinese_roberta_L-4_H-256` | HF 未标注许可（仅供参考） | `8.77M` | `89.57%` | `827/900` (`+39/-14`) | `829/900` (`+34/-7`) | `828/900` (`+28/-2`) | `817/900` (`+15/-0`) |
+| `l2-h128` | `uer/chinese_roberta_L-2_H-128` | HF 未标注许可（仅供参考） | `3.18M` | `86.47%` | `819/900` (`+34/-17`) | `816/900` (`+19/-5`) | `812/900` (`+11/-1`) | `805/900` (`+4/-1`) |
 
 ### 4. ONNX 导出与量化对比（4 个显式许可模型）
 

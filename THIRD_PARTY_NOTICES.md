@@ -15,6 +15,8 @@
 | --- | --- | --- | --- |
 | `bge-small-zh-v15-v1.zip` | `BAAI/bge-small-zh-v1.5` | **MIT** | 词表裁剪（`21,128 -> 5,483`）+ 动态量化（`INT8-full`：MatMul、Gemm、Gather）。 |
 | `minirbt-h256-v1.zip` | `hfl/minirbt-h256` | **Apache-2.0** | 词表裁剪（`21,128 -> 5,483`）+ 动态量化（`INT8`：MatMul、Gemm）。 |
+| `minirbt-h288-v1.zip` | `hfl/minirbt-h288` | **Apache-2.0** | 词表裁剪（`21,128 -> 5,483`）+ 动态量化（`INT8-full`：MatMul、Gemm、Gather）。 |
+| `hfl-rbt3-v1.zip` | `hfl/rbt3` | **Apache-2.0** | 词表裁剪（`21,128 -> 5,483`）+ 动态量化（`INT8-full`：MatMul、Gemm、Gather）。 |
 
 每个 Release `.zip` 压缩包内均单独附带对应的 `NOTICE.md`。
 

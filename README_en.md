@@ -23,7 +23,7 @@ Lightweight, **non-LLM**, explicitly licensed (**MIT / Apache-2.0**) on-device n
 │   └── manifest.json          # Release bundle sizes, SHA-256 digests, and licenses
 ├── results/
 │   ├── gm1901_bench.jsonl     # 36 ARM64 (Snapdragon 855) real-device benchmark records
-│   ├── training/              # Training & 900-case eval summary JSONs (6 models)
+│   ├── training/              # Training & 900-case eval JSONs (7 models, incl. l2-h128)
 │   ├── onnx-export/           # FP32 / INT8 / INT8-full export & eval reports (4 models)
 │   └── teacher-tune/          # Offline Qwen2.5 teacher eval on 3,000 train-tune groups
 ├── bench/
@@ -48,17 +48,17 @@ See [models/manifest.json](models/manifest.json) for machine-readable metadata.
 
 | Bundle | Base Model | License | Quantization | Zip Size | Zip SHA-256 |
 | --- | --- | --- | --- | --- | --- |
-| `bge-small-zh-v15-v1.zip` | `BAAI/bge-small-zh-v1.5` | **MIT** | `INT8-full` | `13,557,120` B (12.93 MB) | `d1c8aaa667753229b1d95cb5fdbfb370881b340a7a4193a425485a1d721e822d` |
-| `minirbt-h256-v1.zip` | `hfl/minirbt-h256` | **Apache-2.0** | `INT8` (MatMul+Gemm) | `10,140,456` B (9.67 MB) | `a6c1ad6b4cabeea5b68124e164d8935192c346fa03148eafe5b2c39fba78b8ed` |
+| `bge-small-zh-v15-v1.zip` ★ | `BAAI/bge-small-zh-v1.5` | **MIT** | `INT8-full` | `13,557,120` B (12.93 MB) | `d1c8aaa667753229b1d95cb5fdbfb370881b340a7a4193a425485a1d721e822d` |
+| `minirbt-h256-v1.zip` ★ | `hfl/minirbt-h256` | **Apache-2.0** | `INT8` (MatMul+Gemm) | `10,140,456` B (9.67 MB) | `a6c1ad6b4cabeea5b68124e164d8935192c346fa03148eafe5b2c39fba78b8ed` |
+| `minirbt-h288-v1.zip` | `hfl/minirbt-h288` | **Apache-2.0** | `INT8-full` | `6,816,663` B (6.50 MB) | `409c199c0fc6a9da616bd3dbdfb996f2eed47bf3adf3fc35adf49c6cfcf1a495` |
+| `hfl-rbt3-v1.zip` | `hfl/rbt3` | **Apache-2.0** | `INT8-full` | `22,360,832` B (21.32 MB) | `49936d468ac64b8920049c9a2f1252937e3ac652ad09c75eeeec829b8ec020be` |
 
-Inner archive files:
+Inner archive files (`vocab-pruned.txt` is `21,808` B, SHA-256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb` for all bundles):
 
-- `bge-small-zh-v15-v1.zip`:
-  - `model.onnx`: `16,025,051` B, SHA-256 `cbc6fce40b47e9c08600a61024748ed9ff30af88e059b6957760115345290d9c`
-  - `vocab-pruned.txt`: `21,808` B, SHA-256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb`
-- `minirbt-h256-v1.zip`:
-  - `model.onnx`: `11,251,564` B, SHA-256 `873d257c6468647f6b8976a866a2ae2a09a0af02d3398b766e1f44c550e48036`
-  - `vocab-pruned.txt`: `21,808` B, SHA-256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb`
+- `bge-small-zh-v15-v1.zip`: `model.onnx` `16,025,051` B, SHA-256 `cbc6fce40b47e9c08600a61024748ed9ff30af88e059b6957760115345290d9c`
+- `minirbt-h256-v1.zip`: `model.onnx` `11,251,564` B, SHA-256 `873d257c6468647f6b8976a866a2ae2a09a0af02d3398b766e1f44c550e48036`
+- `minirbt-h288-v1.zip`: `model.onnx` `8,111,503` B, SHA-256 `ce7512188992dc8343439ae957432f608483c391a6bdd6551662d4617d0ccc44`
+- `hfl-rbt3-v1.zip`: `model.onnx` `26,201,294` B, SHA-256 `c53852f808099ccdd73a4bc3ac92e5e606c2151e5af831f425a0848e7ef66fd5`
 
 ## Benchmark Summary
 
@@ -87,7 +87,7 @@ Full 36-run raw device measurements are archived in [results/gm1901_bench.jsonl]
 
 Recommended release bundles remain **`bge-small-zh-v15` (MIT)** and **`minirbt-h256` (Apache-2.0)**. All `summary.json` files are archived in [results/training/](results/training/).
 
-> **License warning**: `uer/*` repositories do **not** declare an explicit license on Hugging Face and are included here strictly for research/benchmark reference. Do **not** redistribute `uer/*`-derived weights as audited open-source releases. (`l2-h128` had no `summary.json` present in the source build directory.)
+> **License warning**: `uer/*` repositories do **not** declare an explicit license on Hugging Face and are included here strictly for research/benchmark reference. Do **not** redistribute `uer/*`-derived weights as audited open-source releases. `l2-h128` metrics are reconstructed from training log `task-241.log`.
 
 | Run ID | Base Model | License Status | Params | `train-tune` | Hybrid `m>=1.0` | Hybrid `m>=2.0` | Hybrid `m>=3.0` | Hybrid `m>=4.0` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -97,6 +97,7 @@ Recommended release bundles remain **`bge-small-zh-v15` (MIT)** and **`minirbt-h
 | `hfl-rbt3` | `hfl/rbt3` | **Apache-2.0** | `38.48M` | `92.13%` | `840/900` (`+46/-8`) | `839/900` (`+39/-2`) | `835/900` (`+34/-1`) | `823/900` (`+21/-0`) |
 | `l4-h512` | `uer/chinese_roberta_L-4_H-512` | Unspecified on HF (ref only) | `23.95M` | `91.47%` | `839/900` (`+45/-8`) | `835/900` (`+38/-5`) | `829/900` (`+29/-2`) | `821/900` (`+21/-2`) |
 | `l4-h256` | `uer/chinese_roberta_L-4_H-256` | Unspecified on HF (ref only) | `8.77M` | `89.57%` | `827/900` (`+39/-14`) | `829/900` (`+34/-7`) | `828/900` (`+28/-2`) | `817/900` (`+15/-0`) |
+| `l2-h128` | `uer/chinese_roberta_L-2_H-128` | Unspecified on HF (ref only) | `3.18M` | `86.47%` | `819/900` (`+34/-17`) | `816/900` (`+19/-5`) | `812/900` (`+11/-1`) | `805/900` (`+4/-1`) |
 
 ### ONNX Export & Quantization (4 Explicitly Licensed Models)
 

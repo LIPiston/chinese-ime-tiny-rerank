@@ -8,8 +8,10 @@ Lightweight, non-LLM neural cross-encoder rerankers for Chinese IME (e.g., Rime 
 
 | Model ID | Base Model | License | Quantization | Vocab | Bundle Size | `model.onnx` Size |
 | --- | --- | --- | --- | --- | --- | --- |
-| `bge-small-zh-v15` | `BAAI/bge-small-zh-v1.5` | MIT | `INT8-full` (MatMul + Gemm + Gather) | `21,128 -> 5,483` | `13,557,120` B (12.93 MB) | `16,025,051` B |
-| `minirbt-h256` | `hfl/minirbt-h256` | Apache-2.0 | `INT8` (MatMul + Gemm) | `21,128 -> 5,483` | `10,140,456` B (9.67 MB) | `11,251,564` B |
+| `bge-small-zh-v15` ★ | `BAAI/bge-small-zh-v1.5` | MIT | `INT8-full` (MatMul + Gemm + Gather) | `21,128 -> 5,483` | `13,557,120` B (12.93 MB) | `16,025,051` B |
+| `minirbt-h256` ★ | `hfl/minirbt-h256` | Apache-2.0 | `INT8` (MatMul + Gemm) | `21,128 -> 5,483` | `10,140,456` B (9.67 MB) | `11,251,564` B |
+| `minirbt-h288` | `hfl/minirbt-h288` | Apache-2.0 | `INT8-full` (MatMul + Gemm + Gather) | `21,128 -> 5,483` | `6,816,663` B (6.50 MB) | `8,111,503` B |
+| `hfl-rbt3` | `hfl/rbt3` | Apache-2.0 | `INT8-full` (MatMul + Gemm + Gather) | `21,128 -> 5,483` | `22,360,832` B (21.32 MB) | `26,201,294` B |
 
 Exact SHA-256 digests are recorded in [models/manifest.json](models/manifest.json).
 
@@ -55,7 +57,7 @@ Measured with [bench/ort_mobile_bench.cpp](bench/ort_mobile_bench.cpp) on **OneP
 | `bge-small-zh-v15` (`INT8-full`) | `163–167 ms` | `15.7 ms` | `9.8 ms` | `6.4 ms` | `15.5 ms` | `+47.5 MB` |
 | `minirbt-h256` (`INT8`) | `192–237 ms` | `8.6 ms` | `6.5 ms` | `5.0 ms` | `8.5 ms` | `+36.0 MB` |
 
-Additional trained candidates (`minirbt-h288`, `hfl/rbt3`, `uer/chinese_roberta_L-4_H-256`, `uer/chinese_roberta_L-4_H-512`), offline `Qwen2.5` teacher evaluations, ONNX quantization comparisons, and all 36 raw GM1901 device benchmark rows are archived under [results/](results/). Note that `uer/*` repositories do **not** declare an explicit license on Hugging Face and are **not** recommended for redistribution.
+Additional trained candidates (`minirbt-h288`, `hfl/rbt3`, `uer/chinese_roberta_L-2_H-128`, `uer/chinese_roberta_L-4_H-256`, `uer/chinese_roberta_L-4_H-512`), offline `Qwen2.5` teacher evaluations, ONNX quantization comparisons, and all 36 raw GM1901 device benchmark rows are archived under [results/](results/). Note that `uer/*` repositories do **not** declare an explicit license on Hugging Face and are **not** recommended for redistribution.
 
 ## Limitations & Safety Recommendations
 
