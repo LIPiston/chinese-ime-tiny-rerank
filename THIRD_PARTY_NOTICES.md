@@ -1,43 +1,45 @@
-# Third-Party Notices
+# 第三方许可与归属声明
 
-This repository packages documentation, tooling, benchmarks, and release manifests for lightweight, non-LLM Chinese IME neural reranker models. Different components carry distinct upstream licenses as listed below.
+**中文** | [English](THIRD_PARTY_NOTICES_en.md)
 
-## 1. Repository Scripts & Tooling
+本仓库整理了轻量级非 LLM 中文输入法神经重排器的文档、脚本、测速源码、评测结果与 Release 清单。不同组成部分适用各自的上游开源许可，详见下文。
 
-- Python scripts under `scripts/` were migrated from `rime-lince-android` and retain their original `# SPDX-License-Identifier: LGPL-2.1-or-later` file headers.
-- Documentation, manifests, and repository metadata are provided under **Apache-2.0** (see [LICENSE](LICENSE)).
+## 1. 仓库脚本与工具
 
-## 2. Release Model Bundles (distributed via GitHub Releases)
+- `scripts/` 下的 Python 脚本迁移自 `rime-lince-android`，保留其原始 `# SPDX-License-Identifier: LGPL-2.1-or-later` 文件头。
+- 文档、清单与仓库配置采用 **Apache-2.0** 许可（见 [LICENSE](LICENSE)）。
 
-| Bundle | Base Model | Upstream License | Notes |
+## 2. Release 模型包（通过 GitHub Releases 分发）
+
+| 压缩包 | 基础模型 | 上游许可 | 说明 |
 | --- | --- | --- | --- |
-| `bge-small-zh-v15-v1.zip` | `BAAI/bge-small-zh-v1.5` | **MIT** | Vocab-pruned (`21,128 -> 5,483`) and dynamically quantized (`INT8-full`: MatMul, Gemm, Gather). |
-| `minirbt-h256-v1.zip` | `hfl/minirbt-h256` | **Apache-2.0** | Vocab-pruned (`21,128 -> 5,483`) and dynamically quantized (`INT8`: MatMul, Gemm). |
+| `bge-small-zh-v15-v1.zip` | `BAAI/bge-small-zh-v1.5` | **MIT** | 词表裁剪（`21,128 -> 5,483`）+ 动态量化（`INT8-full`：MatMul、Gemm、Gather）。 |
+| `minirbt-h256-v1.zip` | `hfl/minirbt-h256` | **Apache-2.0** | 词表裁剪（`21,128 -> 5,483`）+ 动态量化（`INT8`：MatMul、Gemm）。 |
 
-Each release `.zip` archive also includes its own `NOTICE.md`.
+每个 Release `.zip` 压缩包内均单独附带对应的 `NOTICE.md`。
 
-## 3. Offline Distillation Teacher (Not Distributed)
+## 3. 离线蒸馏教师（不随包分发）
 
-| Model | License | Role |
+| 模型 | 许可 | 用途 |
 | --- | --- | --- |
-| `Qwen/Qwen2.5-1.5B` | **Apache-2.0** | Used strictly offline on desktop GPU to generate soft-label rankings for distillation. No teacher weights or binaries are included in this repository or its release bundles. |
+| `Qwen/Qwen2.5-1.5B` | **Apache-2.0** | 仅在桌面 GPU 离线运行，用于生成蒸馏软标签排序。本仓库及 Release 模型包均**不包含**任何教师模型权重或二进制文件。 |
 
-## 4. Training Datasets (Not Distributed)
+## 4. 训练数据集（不随包分发）
 
-All training used strictly train/dev splits with zero acceptance/test/val leakage:
+所有训练均严格仅使用训练集/开发集，零测试集/验证集/验收集泄漏：
 
-| Dataset | Split Used | License |
+| 数据集 | 使用的切分 | 许可 |
 | --- | --- | --- |
-| **AISHELL-1** (OpenSLR SLR33) | `dev` subset (`sha256(speaker)%100 >= 20`, excluding acceptance speakers) | **Apache-2.0** |
-| **KdConv** (`film`, `music`, `travel`) | `train.json` | **Apache-2.0** |
+| **AISHELL-1**（OpenSLR SLR33） | `dev` 子集（`sha256(speaker)%100 >= 20`，排除验收说话人） | **Apache-2.0** |
+| **KdConv**（`film` / `music` / `travel`） | `train.json` | **Apache-2.0** |
 | **CrossWOZ** | `train.json` | **Apache-2.0** |
 
-## 5. Dictionary Used for Vocabulary Pruning
+## 5. 词表裁剪参考词典
 
-- `rime/rime-lince` `cn_dicts/{base,ext}.dict.yaml` was used to determine single-character tokens retained during vocabulary pruning (`21,128 -> 5,483`).
-- Raw dictionaries are **not** bundled inside this repository.
+- 使用 `rime/rime-lince` `cn_dicts/{base,ext}.dict.yaml` 确定词表裁剪时保留的单字 token（`21,128 -> 5,483`）。
+- 原始词典**未**打包进本仓库。
 
-## 6. Runtime / Tooling Dependencies
+## 6. 运行时与工具链依赖
 
-- [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) — used for CPU / ARM64 mobile inference and benchmarking (`bench/ort_mobile_bench.cpp`).
-- [PyTorch](https://github.com/pytorch/pytorch) (BSD-style) & [Hugging Face Transformers](https://github.com/huggingface/transformers) (Apache-2.0) — used offline for training and export.
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime)（MIT）— 用于 CPU / ARM64 端侧推理与真机测速（`bench/ort_mobile_bench.cpp`）。
+- [PyTorch](https://github.com/pytorch/pytorch)（BSD-style）与 [Hugging Face Transformers](https://github.com/huggingface/transformers)（Apache-2.0）— 用于离线训练与导出。

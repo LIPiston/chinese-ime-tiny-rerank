@@ -1,0 +1,65 @@
+# Model Card: `chinese-ime-tiny-rerank`
+
+[中文](MODEL_CARD.md) | **English**
+
+Lightweight, non-LLM neural cross-encoder rerankers for Chinese IME (e.g., Rime / Android) candidate reranking, fine-tuned via listwise distillation on zero-leakage public corpora and quantized to INT8 ONNX with pruned single-character vocabularies.
+
+## Model Variants
+
+| Model ID | Base Model | License | Quantization | Vocab | Bundle Size | `model.onnx` Size |
+| --- | --- | --- | --- | --- | --- | --- |
+| `bge-small-zh-v15` | `BAAI/bge-small-zh-v1.5` | MIT | `INT8-full` (MatMul + Gemm + Gather) | `21,128 -> 5,483` | `13,557,120` B (12.93 MB) | `16,025,051` B |
+| `minirbt-h256` | `hfl/minirbt-h256` | Apache-2.0 | `INT8` (MatMul + Gemm) | `21,128 -> 5,483` | `10,140,456` B (9.67 MB) | `11,251,564` B |
+
+Exact SHA-256 digests are recorded in [models/manifest.json](models/manifest.json).
+
+## Intended Use
+
+- On-device **same-length homophone candidate reranking** over the top-K candidates produced by a Chinese IME engine (e.g. `librime`).
+- Designed as an optional downloadable add-on, optionally layered after a fast static `LCP1` exact-pair table.
+- Strictly **not** a generative model / LLM and does not send user text over the network.
+
+## Training Data & Zero-Leakage Protocol
+
+Strictly uses training/development splits only (zero test/val/acceptance leakage):
+
+1. **AISHELL-1 `dev`** (OpenSLR SLR33, Apache-2.0): excludes acceptance speakers where `sha256(speaker)%100 < 20`.
+2. **KdConv `train`** (`film`, `music`, `travel` `train.json`, Apache-2.0).
+3. **CrossWOZ `train`** (`train.json`, Apache-2.0).
+4. **Internal `train-tune` split**: deterministic 5% slice strictly inside the training pool (`sha256("neural-tune:" + source_group)%100 < 5`) used for early stopping and checkpoint selection.
+5. **Total distillation groups**: `184,527` empirical homophone groups + `150,000` soft-labeled groups scored offline on desktop GPU by `Qwen/Qwen2.5-1.5B` (Apache-2.0; offline teacher only, not distributed).
+6. **Vocabulary pruning**: keeps special tokens, printable ASCII, common Chinese punctuation, and single characters appearing in `rime/rime-lince` `cn_dicts/{base,ext}.dict.yaml` (`21,128 -> 5,483`).
+
+## Evaluation Results
+
+### Accuracy — 900 Real `librime` Top-5 Cases
+
+Composed of `AISHELL-1` (300) + `KdConv+CrossWOZ test` (300) + `KdConv-dev+CrossWOZ-val` (300). Theoretical Top-5 ceiling: `894/900`.
+
+| Configuration | Top-1 Accuracy | Delta vs Previous Layer |
+| --- | --- | --- |
+| Baseline Rime | `704/900` (`78.22%`) | — |
+| Static `LCP1` | `802/900` (`89.11%`) | `+98/-0` vs Baseline |
+| `LCP1` + `bge-small-zh-v15` (`m>=1.0`) | `843/900` (`93.67%`) | `+45/-4` vs `LCP1` |
+| `LCP1` + `bge-small-zh-v15` (`m>=2.0`, default) | `838/900` (`93.11%`) | `+37/-1` vs `LCP1` |
+| `LCP1` + `bge-small-zh-v15` (`m>=4.0`) | `822/900` (`91.33%`) | `+20/-0` vs `LCP1` |
+| `LCP1` + `minirbt-h256` (`m>=2.0`, default) | `829/900` (`92.11%`) | `+30/-3` vs `LCP1` |
+| `LCP1` + `minirbt-h256` (`m>=3.0`) | `821/900` (`91.22%`) | `+20/-1` vs `LCP1` |
+
+### Mobile Latency & Memory (Real ARM64 Hardware)
+
+Measured with [bench/ort_mobile_bench.cpp](bench/ort_mobile_bench.cpp) on **OnePlus 7 (GM1901, Snapdragon 855, `arm64-v8a`)**, ONNX Runtime `1.21.0`, `batch=5`, `seq=10`:
+
+| Model | Cold Load | `p50` (1T) | `p50` (2T) | `p50` (4T) | 1T CPU | RSS Delta |
+| --- | --- | --- | --- | --- | --- | --- |
+| `bge-small-zh-v15` (`INT8-full`) | `163–167 ms` | `15.7 ms` | `9.8 ms` | `6.4 ms` | `15.5 ms` | `+47.5 MB` |
+| `minirbt-h256` (`INT8`) | `192–237 ms` | `8.6 ms` | `6.5 ms` | `5.0 ms` | `8.5 ms` | `+36.0 MB` |
+
+Additional trained candidates (`minirbt-h288`, `hfl/rbt3`, `uer/chinese_roberta_L-4_H-256`, `uer/chinese_roberta_L-4_H-512`), offline `Qwen2.5` teacher evaluations, ONNX quantization comparisons, and all 36 raw GM1901 device benchmark rows are archived under [results/](results/). Note that `uer/*` repositories do **not** declare an explicit license on Hugging Face and are **not** recommended for redistribution.
+
+## Limitations & Safety Recommendations
+
+- Always enforce **same-length candidate comparison** so candidate length differences never corrupt scoring.
+- Use a conservative margin threshold (default `bestScore - top1Score >= 2.0`) and preserve original order on ties.
+- Vocabulary is pruned to single characters covering `rime/rime-lince` dictionaries + ASCII + common Chinese punctuation; rare out-of-vocab characters map to `[UNK]=1`.
+- Benchmark accuracy reflects simplified Chinese speech/dialogue domains; domain-specific jargon or mixed-script slang may perform differently.

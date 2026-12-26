@@ -1,63 +1,65 @@
-# Model Card: `chinese-ime-tiny-rerank`
+# 模型卡：`chinese-ime-tiny-rerank`
 
-Lightweight, non-LLM neural cross-encoder rerankers for Chinese IME (e.g., Rime / Android) candidate reranking, fine-tuned via listwise distillation on zero-leakage public corpora and quantized to INT8 ONNX with pruned single-character vocabularies.
+**中文** | [English](MODEL_CARD_en.md)
 
-## Model Variants
+轻量级、**非 LLM** 的中文输入法端侧神经交叉编码器（Cross-Encoder）重排器。在零泄漏公开语料上通过列表级知识蒸馏微调，并经单字词表裁剪与动态 INT8 量化导出为 ONNX。
 
-| Model ID | Base Model | License | Quantization | Vocab | Bundle Size | `model.onnx` Size |
+## 模型变体
+
+| 模型 ID | 基础模型 | 许可 | 量化方式 | 词表裁剪 | 压缩包体积 | `model.onnx` 体积 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `bge-small-zh-v15` | `BAAI/bge-small-zh-v1.5` | MIT | `INT8-full` (MatMul + Gemm + Gather) | `21,128 -> 5,483` | `13,557,120` B (12.93 MB) | `16,025,051` B |
-| `minirbt-h256` | `hfl/minirbt-h256` | Apache-2.0 | `INT8` (MatMul + Gemm) | `21,128 -> 5,483` | `10,140,456` B (9.67 MB) | `11,251,564` B |
+| `bge-small-zh-v15` | `BAAI/bge-small-zh-v1.5` | **MIT** | `INT8-full`（MatMul + Gemm + Gather） | `21,128 -> 5,483` | `13,557,120` B (12.93 MB) | `16,025,051` B |
+| `minirbt-h256` | `hfl/minirbt-h256` | **Apache-2.0** | `INT8`（MatMul + Gemm） | `21,128 -> 5,483` | `10,140,456` B (9.67 MB) | `11,251,564` B |
 
-Exact SHA-256 digests are recorded in [models/manifest.json](models/manifest.json).
+完整 SHA-256 校验值见 [models/manifest.json](models/manifest.json)。
 
-## Intended Use
+## 适用场景
 
-- On-device **same-length homophone candidate reranking** over the top-K candidates produced by a Chinese IME engine (e.g. `librime`).
-- Designed as an optional downloadable add-on, optionally layered after a fast static `LCP1` exact-pair table.
-- Strictly **not** a generative model / LLM and does not send user text over the network.
+- 端侧中文输入法（如 `librime` / Android）的**同字长同音候选词重排**。
+- 可作为按需下载的可选增强包，推荐叠加在轻量静态 `LCP1` 精确词对表之后使用。
+- 严格**非生成式模型 / 非 LLM**，所有推理均在本地离线完成，不上传任何用户输入文本。
 
-## Training Data & Zero-Leakage Protocol
+## 训练数据与零泄漏协议
 
-Strictly uses training/development splits only (zero test/val/acceptance leakage):
+严格仅使用训练集/开发集，确保零测试集/验证集/验收集泄漏：
 
-1. **AISHELL-1 `dev`** (OpenSLR SLR33, Apache-2.0): excludes acceptance speakers where `sha256(speaker)%100 < 20`.
-2. **KdConv `train`** (`film`, `music`, `travel` `train.json`, Apache-2.0).
-3. **CrossWOZ `train`** (`train.json`, Apache-2.0).
-4. **Internal `train-tune` split**: deterministic 5% slice strictly inside the training pool (`sha256("neural-tune:" + source_group)%100 < 5`) used for early stopping and checkpoint selection.
-5. **Total distillation groups**: `184,527` empirical homophone groups + `150,000` soft-labeled groups scored offline on desktop GPU by `Qwen/Qwen2.5-1.5B` (Apache-2.0; offline teacher only, not distributed).
-6. **Vocabulary pruning**: keeps special tokens, printable ASCII, common Chinese punctuation, and single characters appearing in `rime/rime-lince` `cn_dicts/{base,ext}.dict.yaml` (`21,128 -> 5,483`).
+1. **AISHELL-1 `dev`**（OpenSLR SLR33，Apache-2.0）：排除验收说话人（`sha256(speaker)%100 < 20`）。
+2. **KdConv `train`**（`film` / `music` / `travel` `train.json`，Apache-2.0）。
+3. **CrossWOZ `train`**（`train.json`，Apache-2.0）。
+4. **内部 `train-tune` 验证切分**：从训练池内部确定性切分 5%（`sha256("neural-tune:" + source_group)%100 < 5`），用于早停与检查点选择。
+5. **蒸馏规模**：`184,527` 组实证同音竞争组 + `150,000` 组由离线桌面 GPU 运行 `Qwen/Qwen2.5-1.5B`（Apache-2.0，仅作离线教师，不随包分发）生成的软标签。
+6. **词表裁剪**：保留特殊 token、可打印 ASCII、常用中文标点及 `rime/rime-lince` `cn_dicts/{base,ext}.dict.yaml` 中出现的单字（`21,128 -> 5,483`）。
 
-## Evaluation Results
+## 评测结果
 
-### Accuracy — 900 Real `librime` Top-5 Cases
+### 准确率 — 900 例真实 `librime` Top-5 基准
 
-Composed of `AISHELL-1` (300) + `KdConv+CrossWOZ test` (300) + `KdConv-dev+CrossWOZ-val` (300). Theoretical Top-5 ceiling: `894/900`.
+由 `AISHELL-1`（300）+ `KdConv+CrossWOZ test`（300）+ `KdConv-dev+CrossWOZ-val`（300）组成，理论 Top-5 上限为 `894/900`。
 
-| Configuration | Top-1 Accuracy | Delta vs Previous Layer |
+| 配置 | Top-1 准确率 | 相对上一层变化 |
 | --- | --- | --- |
-| Baseline Rime | `704/900` (`78.22%`) | — |
-| Static `LCP1` | `802/900` (`89.11%`) | `+98/-0` vs Baseline |
-| `LCP1` + `bge-small-zh-v15` (`m>=1.0`) | `843/900` (`93.67%`) | `+45/-4` vs `LCP1` |
-| `LCP1` + `bge-small-zh-v15` (`m>=2.0`, default) | `838/900` (`93.11%`) | `+37/-1` vs `LCP1` |
-| `LCP1` + `bge-small-zh-v15` (`m>=4.0`) | `822/900` (`91.33%`) | `+20/-0` vs `LCP1` |
-| `LCP1` + `minirbt-h256` (`m>=2.0`, default) | `829/900` (`92.11%`) | `+30/-3` vs `LCP1` |
-| `LCP1` + `minirbt-h256` (`m>=3.0`) | `821/900` (`91.22%`) | `+20/-1` vs `LCP1` |
+| 基线 Rime | `704/900` (`78.22%`) | — |
+| 静态 `LCP1` | `802/900` (`89.11%`) | `+98/-0`（vs 基线） |
+| `LCP1` + `bge-small-zh-v15`（`m>=1.0`） | `843/900` (`93.67%`) | `+45/-4`（vs `LCP1`） |
+| `LCP1` + `bge-small-zh-v15`（`m>=2.0`，默认） | `838/900` (`93.11%`) | `+37/-1`（vs `LCP1`） |
+| `LCP1` + `bge-small-zh-v15`（`m>=4.0`） | `822/900` (`91.33%`) | `+20/-0`（vs `LCP1`） |
+| `LCP1` + `minirbt-h256`（`m>=2.0`，默认） | `829/900` (`92.11%`) | `+30/-3`（vs `LCP1`） |
+| `LCP1` + `minirbt-h256`（`m>=3.0`） | `821/900` (`91.22%`) | `+20/-1`（vs `LCP1`） |
 
-### Mobile Latency & Memory (Real ARM64 Hardware)
+### 端侧延迟与内存（ARM64 真机实测）
 
-Measured with [bench/ort_mobile_bench.cpp](bench/ort_mobile_bench.cpp) on **OnePlus 7 (GM1901, Snapdragon 855, `arm64-v8a`)**, ONNX Runtime `1.21.0`, `batch=5`, `seq=10`:
+使用 [bench/ort_mobile_bench.cpp](bench/ort_mobile_bench.cpp) 在 **OnePlus 7（GM1901，骁龙 855，`arm64-v8a`）**、ONNX Runtime `1.21.0`、`batch=5`、`seq=10` 下测得：
 
-| Model | Cold Load | `p50` (1T) | `p50` (2T) | `p50` (4T) | 1T CPU | RSS Delta |
+| 模型 | 冷加载 | `p50`（1T） | `p50`（2T） | `p50`（4T） | 1T CPU | RSS 增量 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `bge-small-zh-v15` (`INT8-full`) | `163–167 ms` | `15.7 ms` | `9.8 ms` | `6.4 ms` | `15.5 ms` | `+47.5 MB` |
-| `minirbt-h256` (`INT8`) | `192–237 ms` | `8.6 ms` | `6.5 ms` | `5.0 ms` | `8.5 ms` | `+36.0 MB` |
+| `bge-small-zh-v15`（`INT8-full`） | `163–167 ms` | `15.7 ms` | `9.8 ms` | `6.4 ms` | `15.5 ms` | `+47.5 MB` |
+| `minirbt-h256`（`INT8`） | `192–237 ms` | `8.6 ms` | `6.5 ms` | `5.0 ms` | `8.5 ms` | `+36.0 MB` |
 
-Additional trained candidates (`minirbt-h288`, `hfl/rbt3`, `uer/chinese_roberta_L-4_H-256`, `uer/chinese_roberta_L-4_H-512`), offline `Qwen2.5` teacher evaluations, ONNX quantization comparisons, and all 36 raw GM1901 device benchmark rows are archived under [results/](results/). Note that `uer/*` repositories do **not** declare an explicit license on Hugging Face and are **not** recommended for redistribution.
+其余已训练候选模型（`minirbt-h288`、`hfl/rbt3`、`uer/chinese_roberta_L-4_H-256`、`uer/chinese_roberta_L-4_H-512`）、离线 `Qwen2.5` 教师评测、ONNX 量化对比及全部 36 组 GM1901 原始测速记录均归档在 [results/](results/)。请注意：`uer/*` 仓库未在 Hugging Face 显式声明 license，**不建议**对外分发其衍生权重。
 
-## Limitations & Safety Recommendations
+## 局限性与安全建议
 
-- Always enforce **same-length candidate comparison** so candidate length differences never corrupt scoring.
-- Use a conservative margin threshold (default `bestScore - top1Score >= 2.0`) and preserve original order on ties.
-- Vocabulary is pruned to single characters covering `rime/rime-lince` dictionaries + ASCII + common Chinese punctuation; rare out-of-vocab characters map to `[UNK]=1`.
-- Benchmark accuracy reflects simplified Chinese speech/dialogue domains; domain-specific jargon or mixed-script slang may perform differently.
+- 接入时务必保持**同字长候选词比较**，避免候选长度差异干扰打分。
+- 建议使用保守阈值（默认 `bestScore - top1Score >= 2.0`），平局时保持输入法原顺序。
+- 词表已裁剪为覆盖 `rime/rime-lince` 词典、ASCII 与常用中文标点的单字，生僻字/未登录字映射到 `[UNK]=1`。
+- 评测基准主要覆盖简体中文语音转写与多轮对话领域；特定行业术语、网络俚语或中英混输场景下的表现可能有所不同。
