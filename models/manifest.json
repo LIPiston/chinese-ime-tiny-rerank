@@ -1,0 +1,24 @@
+{
+  "bge-small-zh-v15": {
+    "zipFile": "bge-small-zh-v15-v1.zip",
+    "zipBytes": 13557120,
+    "zipSha256": "d1c8aaa667753229b1d95cb5fdbfb370881b340a7a4193a425485a1d721e822d",
+    "modelBytes": 16025051,
+    "modelSha256": "cbc6fce40b47e9c08600a61024748ed9ff30af88e059b6957760115345290d9c",
+    "vocabBytes": 21808,
+    "vocabSha256": "79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb",
+    "license": "MIT",
+    "sourceModel": "BAAI/bge-small-zh-v1.5"
+  },
+  "minirbt-h256": {
+    "zipFile": "minirbt-h256-v1.zip",
+    "zipBytes": 10140456,
+    "zipSha256": "a6c1ad6b4cabeea5b68124e164d8935192c346fa03148eafe5b2c39fba78b8ed",
+    "modelBytes": 11251564,
+    "modelSha256": "873d257c6468647f6b8976a866a2ae2a09a0af02d3398b766e1f44c550e48036",
+    "vocabBytes": 21808,
+    "vocabSha256": "79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb",
+    "license": "Apache-2.0",
+    "sourceModel": "hfl/minirbt-h256"
+  }
+}

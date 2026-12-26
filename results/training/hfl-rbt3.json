@@ -1,0 +1,189 @@
+{
+  "model": "hfl/rbt3",
+  "paramsM": 38.48,
+  "bestTuneAcc": 0.9213,
+  "standalone": {
+    "0.0": {
+      "ok": 825,
+      "gain": 141,
+      "loss": 20,
+      "net": 121,
+      "per": {
+        "aishell": 269,
+        "colloquial_test": 281,
+        "colloquial_val": 275
+      }
+    },
+    "0.5": {
+      "ok": 824,
+      "gain": 135,
+      "loss": 15,
+      "net": 120,
+      "per": {
+        "aishell": 269,
+        "colloquial_test": 279,
+        "colloquial_val": 276
+      }
+    },
+    "1.0": {
+      "ok": 825,
+      "gain": 129,
+      "loss": 8,
+      "net": 121,
+      "per": {
+        "aishell": 272,
+        "colloquial_test": 276,
+        "colloquial_val": 277
+      }
+    },
+    "1.5": {
+      "ok": 822,
+      "gain": 122,
+      "loss": 4,
+      "net": 118,
+      "per": {
+        "aishell": 270,
+        "colloquial_test": 278,
+        "colloquial_val": 274
+      }
+    },
+    "2.0": {
+      "ok": 804,
+      "gain": 102,
+      "loss": 2,
+      "net": 100,
+      "per": {
+        "aishell": 269,
+        "colloquial_test": 271,
+        "colloquial_val": 264
+      }
+    },
+    "2.5": {
+      "ok": 798,
+      "gain": 95,
+      "loss": 1,
+      "net": 94,
+      "per": {
+        "aishell": 268,
+        "colloquial_test": 270,
+        "colloquial_val": 260
+      }
+    },
+    "3.0": {
+      "ok": 782,
+      "gain": 79,
+      "loss": 1,
+      "net": 78,
+      "per": {
+        "aishell": 266,
+        "colloquial_test": 260,
+        "colloquial_val": 256
+      }
+    },
+    "4.0": {
+      "ok": 754,
+      "gain": 50,
+      "loss": 0,
+      "net": 50,
+      "per": {
+        "aishell": 259,
+        "colloquial_test": 250,
+        "colloquial_val": 245
+      }
+    }
+  },
+  "hybridAfterLCP1": {
+    "0.0": {
+      "ok": 835,
+      "gain": 53,
+      "loss": 20,
+      "net": 33,
+      "per": {
+        "aishell": 270,
+        "colloquial_test": 286,
+        "colloquial_val": 279
+      }
+    },
+    "0.5": {
+      "ok": 837,
+      "gain": 50,
+      "loss": 15,
+      "net": 35,
+      "per": {
+        "aishell": 270,
+        "colloquial_test": 285,
+        "colloquial_val": 282
+      }
+    },
+    "1.0": {
+      "ok": 840,
+      "gain": 46,
+      "loss": 8,
+      "net": 38,
+      "per": {
+        "aishell": 273,
+        "colloquial_test": 284,
+        "colloquial_val": 283
+      }
+    },
+    "1.5": {
+      "ok": 841,
+      "gain": 43,
+      "loss": 4,
+      "net": 39,
+      "per": {
+        "aishell": 271,
+        "colloquial_test": 286,
+        "colloquial_val": 284
+      }
+    },
+    "2.0": {
+      "ok": 839,
+      "gain": 39,
+      "loss": 2,
+      "net": 37,
+      "per": {
+        "aishell": 271,
+        "colloquial_test": 284,
+        "colloquial_val": 284
+      }
+    },
+    "2.5": {
+      "ok": 839,
+      "gain": 38,
+      "loss": 1,
+      "net": 37,
+      "per": {
+        "aishell": 271,
+        "colloquial_test": 285,
+        "colloquial_val": 283
+      }
+    },
+    "3.0": {
+      "ok": 835,
+      "gain": 34,
+      "loss": 1,
+      "net": 33,
+      "per": {
+        "aishell": 270,
+        "colloquial_test": 283,
+        "colloquial_val": 282
+      }
+    },
+    "4.0": {
+      "ok": 823,
+      "gain": 21,
+      "loss": 0,
+      "net": 21,
+      "per": {
+        "aishell": 264,
+        "colloquial_test": 279,
+        "colloquial_val": 280
+      }
+    }
+  },
+  "maxExpGroups": 150000,
+  "epochs": 3,
+  "lr": 0.0001,
+  "kdTemp": 1.5
+}

@@ -1,0 +1,151 @@
+# chinese-ime-tiny-rerank
+
+[中文](README.md) | **English**
+
+Lightweight, **non-LLM**, explicitly licensed (**MIT / Apache-2.0**) on-device neural cross-encoder rerankers for Chinese IME candidate reranking (validated in `rime-lince-android`).
+
+- **No LLM on device**: tiny BERT-family cross-encoders distilled offline from `Qwen/Qwen2.5-1.5B` (Apache-2.0, teacher not distributed).
+- **Compact & downloadable**: `9.67 MB` (`minirbt-h256`, Apache-2.0) and `12.93 MB` (`bge-small-zh-v15`, MIT) zip bundles after single-character vocabulary pruning (`21,128 -> 5,483`) and dynamic INT8 quantization.
+- **Fast on ARM64 CPU**: `5.0–9.8 ms` p50 latency per Top-5 rerank on Snapdragon 855 (`ort_mobile_bench.cpp`, ONNX Runtime `1.21.0`).
+- **Zero-leakage training**: trained strictly on train/dev splits of AISHELL-1, KdConv, and CrossWOZ.
+
+## Repository Layout
+
+```text
+.
+├── README.md                  # Chinese README (default)
+├── README_en.md               # English README
+├── MODEL_CARD.md              # Detailed training, data, accuracy, latency, and limits
+├── LICENSE                    # Apache-2.0
+├── THIRD_PARTY_NOTICES.md     # Component-level licenses and attributions
+├── requirements.txt           # Python dependencies for training/export/eval
+├── models/
+│   └── manifest.json          # Release bundle sizes, SHA-256 digests, and licenses
+├── results/
+│   ├── gm1901_bench.jsonl     # 36 ARM64 (Snapdragon 855) real-device benchmark records
+│   ├── training/              # Training & 900-case eval summary JSONs (6 models)
+│   ├── onnx-export/           # FP32 / INT8 / INT8-full export & eval reports (4 models)
+│   └── teacher-tune/          # Offline Qwen2.5 teacher eval on 3,000 train-tune groups
+├── bench/
+│   └── ort_mobile_bench.cpp   # ARM64 ONNX Runtime latency/RSS benchmark source
+└── scripts/
+    ├── mine_distill_candidates.py     # Zero-leakage candidate & group miner
+    ├── neural_teacher_score.py        # Exact offline causal LM teacher scorer
+    ├── neural_teacher_grid.py         # KV-cached dense grid teacher scorer
+    ├── distill_to_lcp1.py             # Distill teacher scores into static LCP1 binary
+    ├── export_lcp1.py                 # LCP1 encoder/decoder + round-trip check
+    ├── eval_lcp1_offline.py           # Offline Top-5 LCP1 evaluator
+    ├── train_tiny_reranker.py         # Listwise KD + empirical trainer
+    ├── export_tiny_reranker_onnx.py   # Vocab pruning + FP32/INT8/INT8-full ONNX export
+    └── test_neural_distill.py         # Unit tests
+```
+
+> Release archives (`.zip`), `.onnx`, `.pt`, and raw corpora are excluded from Git via `.gitignore` and distributed as GitHub Release assets.
+
+## Prebuilt Model Bundles
+
+See [models/manifest.json](models/manifest.json) for machine-readable metadata.
+
+| Bundle | Base Model | License | Quantization | Zip Size | Zip SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `bge-small-zh-v15-v1.zip` | `BAAI/bge-small-zh-v1.5` | **MIT** | `INT8-full` | `13,557,120` B (12.93 MB) | `d1c8aaa667753229b1d95cb5fdbfb370881b340a7a4193a425485a1d721e822d` |
+| `minirbt-h256-v1.zip` | `hfl/minirbt-h256` | **Apache-2.0** | `INT8` (MatMul+Gemm) | `10,140,456` B (9.67 MB) | `a6c1ad6b4cabeea5b68124e164d8935192c346fa03148eafe5b2c39fba78b8ed` |
+
+Inner archive files:
+
+- `bge-small-zh-v15-v1.zip`:
+  - `model.onnx`: `16,025,051` B, SHA-256 `cbc6fce40b47e9c08600a61024748ed9ff30af88e059b6957760115345290d9c`
+  - `vocab-pruned.txt`: `21,808` B, SHA-256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb`
+- `minirbt-h256-v1.zip`:
+  - `model.onnx`: `11,251,564` B, SHA-256 `873d257c6468647f6b8976a866a2ae2a09a0af02d3398b766e1f44c550e48036`
+  - `vocab-pruned.txt`: `21,808` B, SHA-256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb`
+
+## Benchmark Summary
+
+### 900 Real `librime` Top-5 Cases
+
+Composed of `AISHELL-1` (300) + `KdConv+CrossWOZ test` (300) + `KdConv-dev+CrossWOZ-val` (300); theoretical Top-5 ceiling is `894/900`.
+
+- **Baseline Rime**: `704/900` (`78.22%`)
+- **Static `LCP1`**: `802/900` (`89.11%`, `+98/-0`)
+- **`BAAI/bge-small-zh-v1.5`** (`INT8-full`, `12.93 MB` zip) layered after `LCP1`:
+  - `m>=1.0`: `843/900` (`93.67%`, `+45/-4`)
+  - `m>=2.0`: `838/900` (`93.11%`, `+37/-1`)
+  - `m>=4.0`: `822/900` (`91.33%`, `+20/-0`)
+- **`hfl/minirbt-h256`** (`INT8`, `9.67 MB` zip) layered after `LCP1`:
+  - `m>=2.0`: `829/900` (`92.11%`, `+30/-3`)
+  - `m>=3.0`: `821/900` (`91.22%`, `+20/-1`)
+
+### Snapdragon 855 (`GM1901`, `arm64-v8a`, ORT `1.21.0`, `batch=5, seq=10`)
+
+- **`bge-small-zh-v15`**: cold load `163–167 ms`, `p50` `15.7 ms` (1T) / `9.8 ms` (2T) / `6.4 ms` (4T), 1T CPU `15.5 ms`, RSS `+47.5 MB`
+- **`minirbt-h256`**: cold load `192–237 ms`, `p50` `8.6 ms` (1T) / `6.5 ms` (2T) / `5.0 ms` (4T), 1T CPU `8.5 ms`, RSS `+36.0 MB`
+
+Full 36-run raw device measurements are archived in [results/gm1901_bench.jsonl](results/gm1901_bench.jsonl).
+
+### Full Comparison — All Trained Models (FP32 PyTorch Checkpoints)
+
+Recommended release bundles remain **`bge-small-zh-v15` (MIT)** and **`minirbt-h256` (Apache-2.0)**. All `summary.json` files are archived in [results/training/](results/training/).
+
+> **License warning**: `uer/*` repositories do **not** declare an explicit license on Hugging Face and are included here strictly for research/benchmark reference. Do **not** redistribute `uer/*`-derived weights as audited open-source releases. (`l2-h128` had no `summary.json` present in the source build directory.)
+
+| Run ID | Base Model | License Status | Params | `train-tune` | Hybrid `m>=1.0` | Hybrid `m>=2.0` | Hybrid `m>=3.0` | Hybrid `m>=4.0` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `bge-small-zh-v15` ★ | `BAAI/bge-small-zh-v1.5` | **MIT** | `23.95M` | `91.33%` | `843/900` (`+46/-5`) | `839/900` (`+38/-1`) | `829/900` (`+28/-1`) | `822/900` (`+20/-0`) |
+| `minirbt-h256` ★ | `hfl/minirbt-h256` | **Apache-2.0** | `10.35M` | `88.73%` | `829/900` (`+40/-13`) | `830/900` (`+31/-3`) | `820/900` (`+19/-1`) | `813/900` (`+12/-1`) |
+| `minirbt-h288` | `hfl/minirbt-h288` | **Apache-2.0** | `12.31M` | `89.40%` | `828/900` (`+36/-10`) | `825/900` (`+28/-5`) | `821/900` (`+21/-2`) | `816/900` (`+14/-0`) |
+| `hfl-rbt3` | `hfl/rbt3` | **Apache-2.0** | `38.48M` | `92.13%` | `840/900` (`+46/-8`) | `839/900` (`+39/-2`) | `835/900` (`+34/-1`) | `823/900` (`+21/-0`) |
+| `l4-h512` | `uer/chinese_roberta_L-4_H-512` | Unspecified on HF (ref only) | `23.95M` | `91.47%` | `839/900` (`+45/-8`) | `835/900` (`+38/-5`) | `829/900` (`+29/-2`) | `821/900` (`+21/-2`) |
+| `l4-h256` | `uer/chinese_roberta_L-4_H-256` | Unspecified on HF (ref only) | `8.77M` | `89.57%` | `827/900` (`+39/-14`) | `829/900` (`+34/-7`) | `828/900` (`+28/-2`) | `817/900` (`+15/-0`) |
+
+### ONNX Export & Quantization (4 Explicitly Licensed Models)
+
+Archived in [results/onnx-export/](results/onnx-export/). All variants use vocab pruning (`21,128 -> 5,483`).
+
+| Model | Variant | Raw Size | Deflated (zlib) | Hybrid `m>=2.0` (vs `LCP1`) |
+| --- | --- | --- | --- | --- |
+| `bge-small-zh-v15` (MIT) | `FP32` | `59.91 MB` | `55.06 MB` | `839/900` (`+38/-1`) |
+| `bge-small-zh-v15` (MIT) | `INT8` | `24.07 MB` | `21.49 MB` | `839/900` (`+38/-1`) |
+| `bge-small-zh-v15` (MIT) ★ | `INT8-full` | `15.28 MB` | `12.92 MB` | `838/900` (`+37/-1`) |
+| `minirbt-h256` (Apache-2.0) | `FP32` | `24.07 MB` | `22.22 MB` | `830/900` (`+31/-3`) |
+| `minirbt-h256` (Apache-2.0) ★ | `INT8` | `10.73 MB` | `9.66 MB` | `829/900` (`+30/-3`) |
+| `minirbt-h256` (Apache-2.0) | `INT8-full` | `6.34 MB` | `5.29 MB` | `830/900` (`+31/-3`) |
+| `minirbt-h288` (Apache-2.0) | `FP32` | `29.59 MB` | `27.35 MB` | `825/900` (`+28/-5`) |
+| `minirbt-h288` (Apache-2.0) | `INT8` | `12.68 MB` | `11.43 MB` | `825/900` (`+28/-5`) |
+| `minirbt-h288` (Apache-2.0) | `INT8-full` | `7.74 MB` | `6.49 MB` | `825/900` (`+28/-5`) |
+| `hfl-rbt3` (Apache-2.0) | `FP32` | `98.77 MB` | `91.58 MB` | `839/900` (`+39/-2`) |
+| `hfl-rbt3` (Apache-2.0) | `INT8` | `38.16 MB` | `34.58 MB` | `836/900` (`+34/-0`) |
+| `hfl-rbt3` (Apache-2.0) | `INT8-full` | `24.99 MB` | `21.31 MB` | `836/900` (`+35/-1`) |
+
+### Offline Teacher Models (`train-tune`, 3,000 Groups)
+
+Archived in [results/teacher-tune/](results/teacher-tune/). Dict-weight Top-1 baseline on `train-tune` is `2359/3000` (`78.63%`).
+
+| Teacher Model (Apache-2.0, offline only) | `alpha=0.0` Top-1 | Report |
+| --- | --- | --- |
+| `Qwen/Qwen2.5-0.5B-Instruct` | `2667/3000` (`88.90%`) | [qwen05b-period.json](results/teacher-tune/qwen05b-period.json) |
+| `Qwen/Qwen2.5-0.5B` | `2672/3000` (`89.07%`) | [qwen05b-base-period.json](results/teacher-tune/qwen05b-base-period.json) |
+| `Qwen/Qwen2.5-1.5B` (selected) | `2686/3000` (`89.53%`) | [qwen15b-base-period.json](results/teacher-tune/qwen15b-base-period.json) |
+
+## ONNX Integration Protocol
+
+- **Inputs**: `input_ids` / `attention_mask` / `token_type_ids` (`int64`, shape `[batch, seq]`)
+- **Output**: `score` (`float32`, shape `[batch]`)
+- **Tokenization**: `[CLS] + trailing(context, 16) + [SEP] + candidate(<=6) + [SEP]` (`token_type_ids`: `0` for first segment including both boundaries, `1` for candidate + trailing `[SEP]`)
+- **Special token IDs**: `[PAD]=0`, `[UNK]=1`, `[CLS]=2`, `[SEP]=3`, `[MASK]=4`
+- **Reranking rule**: compare only among same-length candidates; default threshold `bestScore - top1Score >= 2.0`; keep original order on ties.
+
+## Reproducing the Pipeline
+
+```bash
+pip install -r requirements.txt
+python3 -m unittest discover -s scripts -p "test_*.py" -v
+```
+
+See the Chinese [README.md](README.md) for the full step-by-step CLI commands, or inspect `scripts/*.py --help`.
+
+## License
+
+- Repository docs and manifests: **Apache-2.0** (see [LICENSE](LICENSE)).
+- Migrated scripts under `scripts/` retain `# SPDX-License-Identifier: LGPL-2.1-or-later` headers.
+- Prebuilt model bundles retain their upstream licenses (**MIT** for `bge-small-zh-v15`, **Apache-2.0** for `minirbt-h256`). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

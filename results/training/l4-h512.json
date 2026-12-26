@@ -1,0 +1,186 @@
+{
+  "model": "uer/chinese_roberta_L-4_H-512",
+  "paramsM": 23.95,
+  "bestTuneAcc": 0.9147,
+  "standalone": {
+    "0.0": {
+      "ok": 827,
+      "gain": 144,
+      "loss": 21,
+      "net": 123,
+      "per": {
+        "aishell": 268,
+        "colloquial_test": 279,
+        "colloquial_val": 280
+      }
+    },
+    "0.5": {
+      "ok": 831,
+      "gain": 138,
+      "loss": 11,
+      "net": 127,
+      "per": {
+        "aishell": 269,
+        "colloquial_test": 282,
+        "colloquial_val": 280
+      }
+    },
+    "1.0": {
+      "ok": 828,
+      "gain": 132,
+      "loss": 8,
+      "net": 124,
+      "per": {
+        "aishell": 270,
+        "colloquial_test": 279,
+        "colloquial_val": 279
+      }
+    },
+    "1.5": {
+      "ok": 819,
+      "gain": 123,
+      "loss": 8,
+      "net": 115,
+      "per": {
+        "aishell": 268,
+        "colloquial_test": 276,
+        "colloquial_val": 275
+      }
+    },
+    "2.0": {
+      "ok": 805,
+      "gain": 106,
+      "loss": 5,
+      "net": 101,
+      "per": {
+        "aishell": 268,
+        "colloquial_test": 270,
+        "colloquial_val": 267
+      }
+    },
+    "2.5": {
+      "ok": 790,
+      "gain": 89,
+      "loss": 3,
+      "net": 86,
+      "per": {
+        "aishell": 263,
+        "colloquial_test": 266,
+        "colloquial_val": 261
+      }
+    },
+    "3.0": {
+      "ok": 778,
+      "gain": 76,
+      "loss": 2,
+      "net": 74,
+      "per": {
+        "aishell": 259,
+        "colloquial_test": 261,
+        "colloquial_val": 258
+      }
+    },
+    "4.0": {
+      "ok": 753,
+      "gain": 51,
+      "loss": 2,
+      "net": 49,
+      "per": {
+        "aishell": 255,
+        "colloquial_test": 248,
+        "colloquial_val": 250
+      }
+    }
+  },
+  "hybridAfterLCP1": {
+    "0.0": {
+      "ok": 832,
+      "gain": 51,
+      "loss": 21,
+      "net": 30,
+      "per": {
+        "aishell": 268,
+        "colloquial_test": 281,
+        "colloquial_val": 283
+      }
+    },
+    "0.5": {
+      "ok": 840,
+      "gain": 49,
+      "loss": 11,
+      "net": 38,
+      "per": {
+        "aishell": 269,
+        "colloquial_test": 286,
+        "colloquial_val": 285
+      }
+    },
+    "1.0": {
+      "ok": 839,
+      "gain": 45,
+      "loss": 8,
+      "net": 37,
+      "per": {
+        "aishell": 271,
+        "colloquial_test": 284,
+        "colloquial_val": 284
+      }
+    },
+    "1.5": {
+      "ok": 836,
+      "gain": 42,
+      "loss": 8,
+      "net": 34,
+      "per": {
+        "aishell": 270,
+        "colloquial_test": 283,
+        "colloquial_val": 283
+      }
+    },
+    "2.0": {
+      "ok": 835,
+      "gain": 38,
+      "loss": 5,
+      "net": 33,
+      "per": {
+        "aishell": 270,
+        "colloquial_test": 282,
+        "colloquial_val": 283
+      }
+    },
+    "2.5": {
+      "ok": 834,
+      "gain": 35,
+      "loss": 3,
+      "net": 32,
+      "per": {
+        "aishell": 268,
+        "colloquial_test": 282,
+        "colloquial_val": 284
+      }
+    },
+    "3.0": {
+      "ok": 829,
+      "gain": 29,
+      "loss": 2,
+      "net": 27,
+      "per": {
+        "aishell": 264,
+        "colloquial_test": 281,
+        "colloquial_val": 284
+      }
+    },
+    "4.0": {
+      "ok": 821,
+      "gain": 21,
+      "loss": 2,
+      "net": 19,
+      "per": {
+        "aishell": 261,
+        "colloquial_test": 278,
+        "colloquial_val": 282
+      }
+    }
+  },
+  "desktopCpuFp32Batch5Ms": 6.57
+}

@@ -1,0 +1,255 @@
+{
+  "prefixMode": "period",
+  "model": "Qwen/Qwen2.5-1.5B",
+  "resolvedRevision": "unknown",
+  "dictTop1": 2359,
+  "total": 3000,
+  "dictTop1Acc": 0.7863,
+  "results": {
+    "alpha=0.0": {
+      "total": 3000,
+      "top1": 2686,
+      "acc": 0.8953,
+      "flipsFromDictTop1": {
+        "0.5": {
+          "wins": 410,
+          "losses": 73,
+          "net": 337,
+          "precision": 0.8489
+        },
+        "1.0": {
+          "wins": 377,
+          "losses": 52,
+          "net": 325,
+          "precision": 0.8788
+        },
+        "1.5": {
+          "wins": 340,
+          "losses": 35,
+          "net": 305,
+          "precision": 0.9067
+        },
+        "2.0": {
+          "wins": 311,
+          "losses": 27,
+          "net": 284,
+          "precision": 0.9201
+        },
+        "2.5": {
+          "wins": 273,
+          "losses": 18,
+          "net": 255,
+          "precision": 0.9381
+        },
+        "3.0": {
+          "wins": 242,
+          "losses": 10,
+          "net": 232,
+          "precision": 0.9603
+        },
+        "4.0": {
+          "wins": 189,
+          "losses": 4,
+          "net": 185,
+          "precision": 0.9793
+        }
+      }
+    },
+    "alpha=0.25": {
+      "total": 3000,
+      "top1": 2666,
+      "acc": 0.8887,
+      "flipsFromDictTop1": {
+        "0.5": {
+          "wins": 416,
+          "losses": 101,
+          "net": 315,
+          "precision": 0.8046
+        },
+        "1.0": {
+          "wins": 389,
+          "losses": 63,
+          "net": 326,
+          "precision": 0.8606
+        },
+        "1.5": {
+          "wins": 351,
+          "losses": 38,
+          "net": 313,
+          "precision": 0.9023
+        },
+        "2.0": {
+          "wins": 314,
+          "losses": 28,
+          "net": 286,
+          "precision": 0.9181
+        },
+        "2.5": {
+          "wins": 275,
+          "losses": 19,
+          "net": 256,
+          "precision": 0.9354
+        },
+        "3.0": {
+          "wins": 248,
+          "losses": 10,
+          "net": 238,
+          "precision": 0.9612
+        },
+        "4.0": {
+          "wins": 185,
+          "losses": 5,
+          "net": 180,
+          "precision": 0.9737
+        }
+      }
+    },
+    "alpha=0.5": {
+      "total": 3000,
+      "top1": 2606,
+      "acc": 0.8687,
+      "flipsFromDictTop1": {
+        "0.5": {
+          "wins": 437,
+          "losses": 148,
+          "net": 289,
+          "precision": 0.747
+        },
+        "1.0": {
+          "wins": 387,
+          "losses": 94,
+          "net": 293,
+          "precision": 0.8046
+        },
+        "1.5": {
+          "wins": 353,
+          "losses": 58,
+          "net": 295,
+          "precision": 0.8589
+        },
+        "2.0": {
+          "wins": 320,
+          "losses": 42,
+          "net": 278,
+          "precision": 0.884
+        },
+        "2.5": {
+          "wins": 283,
+          "losses": 25,
+          "net": 258,
+          "precision": 0.9188
+        },
+        "3.0": {
+          "wins": 248,
+          "losses": 15,
+          "net": 233,
+          "precision": 0.943
+        },
+        "4.0": {
+          "wins": 185,
+          "losses": 6,
+          "net": 179,
+          "precision": 0.9686
+        }
+      }
+    },
+    "alpha=0.75": {
+      "total": 3000,
+      "top1": 2452,
+      "acc": 0.8173,
+      "flipsFromDictTop1": {
+        "0.5": {
+          "wins": 426,
+          "losses": 254,
+          "net": 172,
+          "precision": 0.6265
+        },
+        "1.0": {
+          "wins": 389,
+          "losses": 169,
+          "net": 220,
+          "precision": 0.6971
+        },
+        "1.5": {
+          "wins": 356,
+          "losses": 109,
+          "net": 247,
+          "precision": 0.7656
+        },
+        "2.0": {
+          "wins": 310,
+          "losses": 70,
+          "net": 240,
+          "precision": 0.8158
+        },
+        "2.5": {
+          "wins": 277,
+          "losses": 48,
+          "net": 229,
+          "precision": 0.8523
+        },
+        "3.0": {
+          "wins": 253,
+          "losses": 28,
+          "net": 225,
+          "precision": 0.9004
+        },
+        "4.0": {
+          "wins": 190,
+          "losses": 11,
+          "net": 179,
+          "precision": 0.9453
+        }
+      }
+    },
+    "alpha=1.0": {
+      "total": 3000,
+      "top1": 2147,
+      "acc": 0.7157,
+      "flipsFromDictTop1": {
+        "0.5": {
+          "wins": 415,
+          "losses": 483,
+          "net": -68,
+          "precision": 0.4621
+        },
+        "1.0": {
+          "wins": 377,
+          "losses": 334,
+          "net": 43,
+          "precision": 0.5302
+        },
+        "1.5": {
+          "wins": 350,
+          "losses": 227,
+          "net": 123,
+          "precision": 0.6066
+        },
+        "2.0": {
+          "wins": 311,
+          "losses": 159,
+          "net": 152,
+          "precision": 0.6617
+        },
+        "2.5": {
+          "wins": 279,
+          "losses": 104,
+          "net": 175,
+          "precision": 0.7285
+        },
+        "3.0": {
+          "wins": 251,
+          "losses": 68,
+          "net": 183,
+          "precision": 0.7868
+        },
+        "4.0": {
+          "wins": 189,
+          "losses": 36,
+          "net": 153,
+          "precision": 0.84
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,36 @@
+# Release bundles and large model artifacts (upload to GitHub Releases instead)
+dist/
+*.zip
+*.onnx
+*.pt
+*.pth
+*.bin
+*.safetensors
+
+# Raw corpora, caches, and intermediate training/evaluation outputs
+data/
+runs/
+outputs/
+*.jsonl
+!results/*.jsonl
+!results/**/*.jsonl
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# C++ / native build artifacts
+build/
+*.o
+*.so
+ort_mobile_bench
+
+# Editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/

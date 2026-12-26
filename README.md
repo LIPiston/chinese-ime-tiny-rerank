@@ -1,0 +1,230 @@
+# chinese-ime-tiny-rerank
+
+**中文** | [English](README_en.md)
+
+轻量级、**非 LLM**、显式开源许可（**MIT / Apache-2.0**）的中文输入法端侧神经重排器（已在 `rime-lince-android` 中完成真机验证）。
+
+- **端侧非 LLM**：基于 BERT 家族极小交叉编码器（Cross-Encoder），离线由 `Qwen/Qwen2.5-1.5B`（Apache-2.0，不随包分发）蒸馏得到。
+- **体积紧凑，按需下载**：经单字词表裁剪（`21,128 -> 5,483`）与动态 INT8 量化后，压缩包仅 `9.67 MB`（`minirbt-h256`，Apache-2.0）和 `12.93 MB`（`bge-small-zh-v15`，MIT）。
+- **ARM64 CPU 毫秒级推理**：骁龙 855 真机（ONNX Runtime `1.21.0`，`batch=5, seq=10`）Top-5 重排 `p50` 仅 `5.0–9.8 ms`。
+- **严格零泄漏训练**：仅使用 AISHELL-1 `dev`（排除验收说话人）、KdConv `train`、CrossWOZ `train` 训练。
+
+## 仓库结构
+
+```text
+.
+├── README.md                  # 中文说明（默认）
+├── README_en.md               # 英文说明
+├── MODEL_CARD.md              # 模型卡（训练数据、指标、延迟与局限）
+├── LICENSE                    # Apache-2.0
+├── THIRD_PARTY_NOTICES.md     # 分组件许可声明与归属说明
+├── requirements.txt           # 训练 / 导出 / 评测 Python 依赖
+├── models/
+│   └── manifest.json          # Release 模型包体积、SHA-256 与许可清单
+├── results/
+│   ├── gm1901_bench.jsonl     # 36 组骁龙 855（GM1901）真机测速原始数据
+│   ├── training/              # 6 个已训练模型的 summary.json
+│   ├── onnx-export/           # 4 个显式许可模型的 ONNX 导出与 900 例评测报告
+│   └── teacher-tune/          # 3 个离线 Qwen2.5 教师在 train-tune 上的报告
+├── bench/
+│   └── ort_mobile_bench.cpp   # ARM64 ONNX Runtime 延迟 / RSS 测速源码
+└── scripts/
+    ├── mine_distill_candidates.py     # 零泄漏候选与同音竞争组挖掘
+    ├── neural_teacher_score.py        # 离线因果 LM 教师精确打分
+    ├── neural_teacher_grid.py         # KV-cache 加速的稠密网格教师打分
+    ├── distill_to_lcp1.py             # 蒸馏至轻量静态 LCP1 二进制表
+    ├── export_lcp1.py                 # LCP1 编解码与回环校验
+    ├── eval_lcp1_offline.py           # 离线 Top-5 LCP1 评测模拟
+    ├── train_tiny_reranker.py         # 列表级蒸馏 + 实证联合训练
+    ├── export_tiny_reranker_onnx.py   # 词表裁剪 + FP32 / INT8 / INT8-full 导出
+    └── test_neural_distill.py         # 单元测试
+```
+
+> 所有 `.zip`、`.onnx`、`.pt`、`.bin` 及原始语料均通过 `.gitignore` 排除，不在 Git 中提交；预编译模型包统一通过 **GitHub Releases** 分发。
+
+## 预编译模型包（GitHub Release 资产）
+
+机器可读清单见 [models/manifest.json](models/manifest.json)。
+
+| 压缩包 | 基础模型 | 许可 | 量化方式 | Zip 体积 | Zip SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `bge-small-zh-v15-v1.zip` | `BAAI/bge-small-zh-v1.5` | **MIT** | `INT8-full` | `13,557,120` B (12.93 MB) | `d1c8aaa667753229b1d95cb5fdbfb370881b340a7a4193a425485a1d721e822d` |
+| `minirbt-h256-v1.zip` | `hfl/minirbt-h256` | **Apache-2.0** | `INT8` (MatMul+Gemm) | `10,140,456` B (9.67 MB) | `a6c1ad6b4cabeea5b68124e164d8935192c346fa03148eafe5b2c39fba78b8ed` |
+
+包内文件校验：
+
+- `bge-small-zh-v15-v1.zip`：
+  - `model.onnx`：`16,025,051` B，SHA-256 `cbc6fce40b47e9c08600a61024748ed9ff30af88e059b6957760115345290d9c`
+  - `vocab-pruned.txt`：`21,808` B，SHA-256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb`
+- `minirbt-h256-v1.zip`：
+  - `model.onnx`：`11,251,564` B，SHA-256 `873d257c6468647f6b8976a866a2ae2a09a0af02d3398b766e1f44c550e48036`
+  - `vocab-pruned.txt`：`21,808` B，SHA-256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb`
+
+## 实测基准数据
+
+### 1. 900 例真实 `librime` Top-5 基准
+
+由 `AISHELL-1` (300) + `KdConv+CrossWOZ test` (300) + `KdConv-dev+CrossWOZ-val` (300) 组成，理论 Top-5 上限为 `894/900`。
+
+- **基线 Rime**：`704/900` (`78.22%`)
+- **轻量静态 `LCP1`**：`802/900` (`89.11%`, `+98/-0`)
+- **`BAAI/bge-small-zh-v1.5`**（`INT8-full`，`12.93 MB` zip）叠加 `LCP1`：
+  - `m>=1.0`：`843/900` (`93.67%`, `+45/-4`)
+  - `m>=2.0`：`838/900` (`93.11%`, `+37/-1`)
+  - `m>=4.0`：`822/900` (`91.33%`, `+20/-0`)
+- **`hfl/minirbt-h256`**（`INT8`，`9.67 MB` zip）叠加 `LCP1`：
+  - `m>=2.0`：`829/900` (`92.11%`, `+30/-3`)
+  - `m>=3.0`：`821/900` (`91.22%`, `+20/-1`)
+
+### 2. 骁龙 855 真机延迟与内存（`GM1901`, `arm64-v8a`, ORT `1.21.0`, `batch=5, seq=10`）
+
+- **`bge-small-zh-v15`**：冷加载 `163–167 ms`，`p50` `15.7 ms` (1T) / `9.8 ms` (2T) / `6.4 ms` (4T)，1T CPU `15.5 ms`，RSS `+47.5 MB`
+- **`minirbt-h256`**：冷加载 `192–237 ms`，`p50` `8.6 ms` (1T) / `6.5 ms` (2T) / `5.0 ms` (4T)，1T CPU `8.5 ms`，RSS `+36.0 MB`
+
+完整 36 组真机原始测速数据见 [results/gm1901_bench.jsonl](results/gm1901_bench.jsonl)。
+
+### 3. 全部已训练模型对比（FP32 PyTorch 检查点）
+
+推荐发布包为 **`bge-small-zh-v15`（MIT）** 与 **`minirbt-h256`（Apache-2.0）**。各模型完整 JSON 见 [results/training/](results/training/)。
+
+> **许可提示**：`uer/*` 仓库未在 Hugging Face 显式声明 license，此处仅收录评测指标作为研究参考，**不建议**直接作为已审查权重对外分发。（源目录中未见 `l2-h128` 的 `summary.json`。）
+
+| 实验 ID | 基础模型 | 许可状态 | 参数量 | `train-tune` | 叠加 `m>=1.0` | 叠加 `m>=2.0` | 叠加 `m>=3.0` | 叠加 `m>=4.0` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `bge-small-zh-v15` ★ | `BAAI/bge-small-zh-v1.5` | **MIT** | `23.95M` | `91.33%` | `843/900` (`+46/-5`) | `839/900` (`+38/-1`) | `829/900` (`+28/-1`) | `822/900` (`+20/-0`) |
+| `minirbt-h256` ★ | `hfl/minirbt-h256` | **Apache-2.0** | `10.35M` | `88.73%` | `829/900` (`+40/-13`) | `830/900` (`+31/-3`) | `820/900` (`+19/-1`) | `813/900` (`+12/-1`) |
+| `minirbt-h288` | `hfl/minirbt-h288` | **Apache-2.0** | `12.31M` | `89.40%` | `828/900` (`+36/-10`) | `825/900` (`+28/-5`) | `821/900` (`+21/-2`) | `816/900` (`+14/-0`) |
+| `hfl-rbt3` | `hfl/rbt3` | **Apache-2.0** | `38.48M` | `92.13%` | `840/900` (`+46/-8`) | `839/900` (`+39/-2`) | `835/900` (`+34/-1`) | `823/900` (`+21/-0`) |
+| `l4-h512` | `uer/chinese_roberta_L-4_H-512` | HF 未标注许可（仅供参考） | `23.95M` | `91.47%` | `839/900` (`+45/-8`) | `835/900` (`+38/-5`) | `829/900` (`+29/-2`) | `821/900` (`+21/-2`) |
+| `l4-h256` | `uer/chinese_roberta_L-4_H-256` | HF 未标注许可（仅供参考） | `8.77M` | `89.57%` | `827/900` (`+39/-14`) | `829/900` (`+34/-7`) | `828/900` (`+28/-2`) | `817/900` (`+15/-0`) |
+
+### 4. ONNX 导出与量化对比（4 个显式许可模型）
+
+完整导出报告见 [results/onnx-export/](results/onnx-export/)，均已进行单字词表裁剪（`21,128 -> 5,483`）。
+
+| 模型 | 量化版本 | 原始体积 | zlib 压缩后 | 叠加 `m>=2.0`（vs `LCP1`） |
+| --- | --- | --- | --- | --- |
+| `bge-small-zh-v15` (MIT) | `FP32` | `59.91 MB` | `55.06 MB` | `839/900` (`+38/-1`) |
+| `bge-small-zh-v15` (MIT) | `INT8` | `24.07 MB` | `21.49 MB` | `839/900` (`+38/-1`) |
+| `bge-small-zh-v15` (MIT) ★ | `INT8-full` | `15.28 MB` | `12.92 MB` | `838/900` (`+37/-1`) |
+| `minirbt-h256` (Apache-2.0) | `FP32` | `24.07 MB` | `22.22 MB` | `830/900` (`+31/-3`) |
+| `minirbt-h256` (Apache-2.0) ★ | `INT8` | `10.73 MB` | `9.66 MB` | `829/900` (`+30/-3`) |
+| `minirbt-h256` (Apache-2.0) | `INT8-full` | `6.34 MB` | `5.29 MB` | `830/900` (`+31/-3`) |
+| `minirbt-h288` (Apache-2.0) | `FP32` | `29.59 MB` | `27.35 MB` | `825/900` (`+28/-5`) |
+| `minirbt-h288` (Apache-2.0) | `INT8` | `12.68 MB` | `11.43 MB` | `825/900` (`+28/-5`) |
+| `minirbt-h288` (Apache-2.0) | `INT8-full` | `7.74 MB` | `6.49 MB` | `825/900` (`+28/-5`) |
+| `hfl-rbt3` (Apache-2.0) | `FP32` | `98.77 MB` | `91.58 MB` | `839/900` (`+39/-2`) |
+| `hfl-rbt3` (Apache-2.0) | `INT8` | `38.16 MB` | `34.58 MB` | `836/900` (`+34/-0`) |
+| `hfl-rbt3` (Apache-2.0) | `INT8-full` | `24.99 MB` | `21.31 MB` | `836/900` (`+35/-1`) |
+
+### 5. 离线蒸馏教师对比（内部 `train-tune` 3,000 组）
+
+完整报告见 [results/teacher-tune/](results/teacher-tune/)。词典权重 Top-1 基线为 `2359/3000`（`78.63%`）。
+
+| 教师模型（Apache-2.0，仅离线使用） | `alpha=0.0` Top-1 | 报告 |
+| --- | --- | --- |
+| `Qwen/Qwen2.5-0.5B-Instruct` | `2667/3000` (`88.90%`) | [qwen05b-period.json](results/teacher-tune/qwen05b-period.json) |
+| `Qwen/Qwen2.5-0.5B` | `2672/3000` (`89.07%`) | [qwen05b-base-period.json](results/teacher-tune/qwen05b-base-period.json) |
+| `Qwen/Qwen2.5-1.5B`（最终选用） | `2686/3000` (`89.53%`) | [qwen15b-base-period.json](results/teacher-tune/qwen15b-base-period.json) |
+
+## ONNX 接入协议
+
+- **输入**：
+  - `input_ids`：`int64`，形状 `[batch, seq]`
+  - `attention_mask`：`int64`，形状 `[batch, seq]`
+  - `token_type_ids`：`int64`，形状 `[batch, seq]`
+- **输出**：
+  - `score`：`float32`，形状 `[batch]`
+- **分词规则**：
+  - `[CLS] + trailing(context, 16) + [SEP] + candidate(<=6) + [SEP]`
+  - `token_type_ids`：前半（含两个边界 `[CLS]` 与中间 `[SEP]`）为 `0`，候选词与末尾 `[SEP]` 为 `1`
+  - 使用包内 `vocab-pruned.txt` 逐字查表（行号即 token ID，未登录字映射到 `[UNK]=1`）
+- **特殊 token ID**：
+  - `[PAD]=0`、`[UNK]=1`、`[CLS]=2`、`[SEP]=3`、`[MASK]=4`
+- **重排策略**：
+  - **仅在同字长候选间比较**（与 `top1` 字数相同）
+  - 默认重排阈值：`bestScore - top1Score >= 2.0`
+  - 分数平局时保持输入法原顺序
+
+## 复现训练与导出流程
+
+安装依赖：
+
+```bash
+pip install -r requirements.txt
+```
+
+1. **挖掘零泄漏同音竞争组**（AISHELL-1 dev、KdConv train、CrossWOZ train + `rime/rime-lince` 词典）：
+
+   ```bash
+   python3 scripts/mine_distill_candidates.py \
+     --aishell-intake /path/to/aishell_intake.tsv \
+     --kdconv-train /path/to/film_train.json \
+     --kdconv-train /path/to/music_train.json \
+     --kdconv-train /path/to/travel_train.json \
+     --crosswoz-train-zip /path/to/crosswoz_train.json.zip \
+     --dict /path/to/base.dict.yaml \
+     --dict /path/to/ext.dict.yaml \
+     --output-dir runs/distill
+   ```
+
+2. **离线教师打分**（`Qwen/Qwen2.5-1.5B`，Apache-2.0）：
+
+   ```bash
+   python3 scripts/neural_teacher_score.py \
+     --model Qwen/Qwen2.5-1.5B \
+     --prefix-mode period \
+     --distill-dir runs/distill \
+     --output-dir runs/teacher \
+     --mode observed
+
+   python3 scripts/neural_teacher_grid.py \
+     --model Qwen/Qwen2.5-1.5B \
+     --prefix-mode period \
+     --distill-dir runs/distill \
+     --observed-scores runs/teacher/observed_scores.jsonl \
+     --output runs/teacher/expanded_scores.jsonl
+   ```
+
+3. **训练轻量交叉编码器**：
+
+   ```bash
+   python3 scripts/train_tiny_reranker.py \
+     --model BAAI/bge-small-zh-v1.5 \
+     --distill-dir runs/distill \
+     --obs-scores runs/teacher/observed_scores.jsonl \
+     --exp-scores runs/teacher/expanded_scores.jsonl \
+     --output-dir runs/bge-small-zh-v15
+   ```
+
+4. **导出词表裁剪的 FP32 / INT8 / INT8-full ONNX**：
+
+   ```bash
+   python3 scripts/export_tiny_reranker_onnx.py \
+     --model-name BAAI/bge-small-zh-v1.5 \
+     --ckpt-dir runs/bge-small-zh-v15 \
+     --out-dir runs/bge-small-zh-v15-onnx \
+     --dict /path/to/base.dict.yaml \
+     --dict /path/to/ext.dict.yaml
+   ```
+
+5. **运行单元测试**：
+
+   ```bash
+   python3 -m unittest discover -s scripts -p "test_*.py" -v
+   ```
+
+6. **编译并运行 ARM64 测速程序**（需 ONNX Runtime C++ 头文件与动态库）：
+
+   ```bash
+   clang++ -O3 -std=c++17 bench/ort_mobile_bench.cpp \
+     -I/path/to/ort/include -L/path/to/ort/lib -lonnxruntime \
+     -o ort_mobile_bench
+   ./ort_mobile_bench model.onnx 2 5 10 200 20
+   ```
+
+## 许可说明
+
+- 仓库文档、清单与配置：**Apache-2.0**（见 [LICENSE](LICENSE)）。
+- `scripts/` 下迁移的脚本保留原文件头 `# SPDX-License-Identifier: LGPL-2.1-or-later`。
+- 预编译模型包保留各自上游许可（`bge-small-zh-v15` 为 **MIT**，`minirbt-h256` 为 **Apache-2.0**）。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
