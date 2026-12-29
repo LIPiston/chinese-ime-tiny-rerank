@@ -59,9 +59,11 @@ Measured with [bench/ort_mobile_bench.cpp](bench/ort_mobile_bench.cpp) on **OneP
 
 Additional trained candidates (`minirbt-h288`, `hfl/rbt3`, `uer/chinese_roberta_L-2_H-128`, `uer/chinese_roberta_L-4_H-256`, `uer/chinese_roberta_L-4_H-512`), offline `Qwen2.5` teacher evaluations, ONNX quantization comparisons, and all 36 raw GM1901 device benchmark rows are archived under [results/](results/). Note that `uer/*` repositories do **not** declare an explicit license on Hugging Face and are **not** recommended for redistribution.
 
-## Limitations & Safety Recommendations
+## Limitations & On-Demand Usage Recommendations
 
-- Always enforce **same-length candidate comparison** so candidate length differences never corrupt scoring.
-- Use a conservative margin threshold (default `bestScore - top1Score >= 2.0`) and preserve original order on ties.
+- **Use this class of model strictly on demand, not as an always-on global reranker**: in real daily use with `rime-lince-android` (running `qwen-zh-hans.gram` + `translator/contextual_suggestions: true` with 2–4 character chunked commits), most local phrasing gains are already captured at decode time by the grammar model. Running a bidirectional cross-encoder unconditionally on every keystroke can hurt typing feel via candidate jitter, demotion of high-frequency function words, and late async swaps.
+- Trigger inference only for **low-confidence ties, long-range topic disambiguation beyond the grammar n-gram window, or correction branches**; bypass short 1–2 char words, high-frequency words, and confident decoder outputs.
+- Always enforce **same-length candidate comparison** (preferably by Unicode code-point length) so heterogeneous candidate pools and length bias never corrupt scoring.
+- Use a conservative margin threshold (default `bestScore - top1Score >= 2.0` or higher), preserve original order on ties, enforce a strict latency timeout, and avoid mutating already-rendered candidates asynchronously.
 - Vocabulary is pruned to single characters covering `rime/rime-lince` dictionaries + ASCII + common Chinese punctuation; rare out-of-vocab characters map to `[UNK]=1`.
 - Benchmark accuracy reflects simplified Chinese speech/dialogue domains; domain-specific jargon or mixed-script slang may perform differently.

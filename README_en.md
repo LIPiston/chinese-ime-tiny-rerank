@@ -134,7 +134,26 @@ Archived in [results/teacher-tune/](results/teacher-tune/). Dict-weight Top-1 ba
 - **Output**: `score` (`float32`, shape `[batch]`)
 - **Tokenization**: `[CLS] + trailing(context, 16) + [SEP] + candidate(<=6) + [SEP]` (`token_type_ids`: `0` for first segment including both boundaries, `1` for candidate + trailing `[SEP]`)
 - **Special token IDs**: `[PAD]=0`, `[UNK]=1`, `[CLS]=2`, `[SEP]=3`, `[MASK]=4`
-- **Reranking rule**: compare only among same-length candidates; default threshold `bestScore - top1Score >= 2.0`; keep original order on ties.
+- **Reranking rule (use on demand only)**: compare only among same-length candidates (preferably by Unicode code-point length); default threshold `bestScore - top1Score >= 2.0`; keep original order on ties. Do **not** run unconditionally on every keystroke — see [Real-World Findings & On-Demand Guidance](#real-world-findings--on-demand-guidance) below.
+
+## Real-World Findings & On-Demand Guidance
+
+Offline Top-1 gains on curated 900-case homophone benchmarks do **not** automatically translate into better daily typing experience. Based on real daily use and architecture review in `rime-lince-android` (especially when the IME already runs `qwen-zh-hans.gram` with `translator/contextual_suggestions: true`), tiny bidirectional cross-encoder rerankers **must be used strictly on demand**, never as an unconditional global reranker on every keystroke:
+
+1. **Candidate jitter breaks muscle memory**: context-sensitive reordering causes the same pinyin to drift across contexts; knocking a familiar Top-1 word down a slot destroys blind-typing confidence.
+2. **Objective mismatch with strong grammar decoding**: under 2–4 character chunked streaming input with `contextual_suggestions`, `librime-octagram` (`qwen-zh-hans.gram`) already captures most local phrasing gains at decode time. Bidirectional semantic models favor topical content words and can demote high-frequency function words and connectives.
+3. **Asymmetric user penalty**: overturning a correct Top-1 hurts noticeably more than rescuing an occasional hard homophone helps.
+4. **Heterogeneous candidate pools & length bias**: runtime IME candidate lists mix full phrases, partial words, and correction candidates; without strict same-length isolation, shorter fragments can wrongly overtake full phrases.
+5. **Async swap & tail-latency hazard**: rendering baseline candidates first and swapping them asynchronously without a hard timeout budget risks last-moment jumps right before a user taps a key.
+
+**Recommended deployment posture (on-demand fallback, not always-on)**:
+
+- **Bypass low-entropy / high-frequency inputs**: skip neural reranking for short 1–2 char words, high-frequency function words, and high-confidence decoder margins.
+- **Trigger only in narrow gaps**: reserve inference for low-confidence ties, long-range topic disambiguation beyond the grammar model's n-gram window, or correction branches, strictly inside same-length groups.
+- **Hard guardrails & latency budget**: keep a conservative flip margin (`bestScore - top1Score >= 2.0` or higher), enforce a strict timeout that drops late results, and avoid mutating already-rendered candidates asynchronously.
+- **Default product recommendation**: when an IME already ships a strong static grammar model (e.g. `qwen-zh-hans.gram`), treat ONNX neural reranking as an optional on-demand capability rather than an always-on default dependency.
+
+> Note: these are qualitative daily-use and engineering findings; the archived 900-case benchmark and GM1901 latency numbers continue to reflect the measured offline/microbenchmark results.
 
 ## Reproducing the Pipeline
 
