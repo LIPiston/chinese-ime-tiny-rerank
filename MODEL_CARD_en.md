@@ -1,8 +1,10 @@
-# Model Card: `chinese-ime-tiny-rerank`
+# Model Card: `lince-ime-models`
 
 [中文](MODEL_CARD.md) | **English**
 
 Lightweight, non-LLM neural cross-encoder rerankers for Chinese IME (e.g., Rime / Android) candidate reranking, fine-tuned via listwise distillation on zero-leakage public corpora and quantized to INT8 ONNX with pruned single-character vocabularies.
+
+> The first part of this card describes the stable cross-encoder bundles still supplied by the [v1.0.0 Release](https://github.com/LIPiston/lince-ime-models/releases/tag/v1.0.0). The v2 character GRU is an experiment and reusable training tool; its weights are withheld pending license review.
 
 ## Model Variants
 
@@ -67,3 +69,11 @@ Additional trained candidates (`minirbt-h288`, `hfl/rbt3`, `uer/chinese_roberta_
 - Use a conservative margin threshold (default `bestScore - top1Score >= 2.0` or higher), preserve original order on ties, enforce a strict latency timeout, and avoid mutating already-rendered candidates asynchronously.
 - Vocabulary is pruned to single characters covering `rime/rime-lince` dictionaries + ASCII + common Chinese punctuation; rare out-of-vocab characters map to `[UNK]=1`.
 - Benchmark accuracy reflects simplified Chinese speech/dialogue domains; domain-specific jargon or mixed-script slang may perform differently.
+
+## v2 character-GRU boundary
+
+[`lm/training/`](lm/training/) can train three-layer character GRU192, GRU256, or GRU320 models from a trainer's own authorized corpus and export dynamic INT8 ONNX. GRU256 is the balance comparison from this run, GRU192 is the lightweight comparison, and GRU320 is the reference. The model scores the complete candidate set produced by an IME; it is not a chat model, generator, Rime `.gram`, or APK. Keep the existing `qwen-zh-hans.gram` and use the scorer only for low-confidence reinforcement.
+
+On OnePlus 7 055fc563, standalone scorer merged p95 was `11.923/9.802/14.648 ms` (256/192/320), with RSS deltas `28.48/26.61/31.41 MiB`. The frozen old test is a repeated diagnostic, not a new blind test; old-test corrected/harmed counts were GRU256 `47/2`, GRU192 `36/1`, and GRU320 `39/1`. Full INT8 ranking agreement was `86.35%` for GRU256 and `88.65%` for GRU192, below the full-ranking gate, so speed alone does not support a production recommendation. Simulated key replay and independent cold-start full-group scorer results are separate; replay is not a real pinyin decoder chain. End-to-end input action latency, normal production input, and protected input were not accepted. See [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md) and [`lm/TRAINING_GUIDE_en.md`](lm/TRAINING_GUIDE_en.md).
+
+This Release contains no v2 GRU weights. The experiment vocabulary comes from a mixed-source `rime-lince` dictionary whose Credits list multiple licenses and research-use restrictions, and the corpus/derived-weight redistribution basis is not sufficiently explicit. The weights therefore cannot be assumed to be Apache-2.0 or MIT; trainers must audit rights for their own data, vocabulary, and derived weights.

@@ -1,8 +1,10 @@
-# 模型卡：`chinese-ime-tiny-rerank`
+# 模型卡：`lince-ime-models`
 
 **中文** | [English](MODEL_CARD_en.md)
 
 轻量级、**非 LLM** 的中文输入法端侧神经交叉编码器（Cross-Encoder）重排器。在零泄漏公开语料上通过列表级知识蒸馏微调，并经单字词表裁剪与动态 INT8 量化导出为 ONNX。
+
+> 上半部分描述 [v1.0.0 Release](https://github.com/LIPiston/lince-ime-models/releases/tag/v1.0.0) 中保持不变的稳定交叉编码器包。v2 字符 GRU 是实验工具和实验结果，权重因许可审计未发布。
 
 ## 模型变体
 
@@ -67,3 +69,11 @@
 - 建议使用保守阈值（默认 `bestScore - top1Score >= 2.0` 或更高），平局时保持输入法原顺序；并配合硬超时熔断，避免在候选渲染后异步抢位。
 - 词表已裁剪为覆盖 `rime/rime-lince` 词典、ASCII 与常用中文标点的单字，生僻字/未登录字映射到 `[UNK]=1`。
 - 评测基准主要覆盖简体中文语音转写与多轮对话领域；特定行业术语、网络俚语或中英混输场景下的表现可能有所不同。
+
+## v2 字符 GRU 实验边界
+
+[`lm/training/`](lm/training/) 可以用训练者自己获准的语料训练三层字符 GRU192、GRU256 或 GRU320，并导出动态 INT8 ONNX。GRU256 是本轮的平衡对照，GRU192 是轻量对照，GRU320 是参考基线。模型用途是对 IME 已生成的完整候选集计算字符序列分数；它不是聊天模型、生成式输入法、可直接导入 Rime 的 `.gram` 或 APK。建议保留现有 `qwen-zh-hans.gram`，只在低置信度时补充重排。
+
+OnePlus 7 055fc563 独立 scorer 合并 p95（256/192/320）为 `11.923/9.802/14.648 ms`，RSS 增量为 `28.48/26.61/31.41 MiB`。冻结后的旧 test 只是重复诊断，不是新盲测；旧 test 改对/改错分别为 GRU256 `47/2`、GRU192 `36/1`、GRU320 `39/1`。INT8 完整排序一致率为 GRU256 `86.35%`、GRU192 `88.65%`，未达到完整排序门，因此速度结果不能单独支持生产推荐。模拟逐键缓存回放与独立冷启动整组 scorer 分开报告，回放不是真实拼音解码链；端到端输入法 action、正常生产输入和保护输入未验收。详见 [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md) 和 [`lm/TRAINING_GUIDE.md`](lm/TRAINING_GUIDE.md)。
+
+本 Release 不包含 v2 GRU 权重。实验词表来自 `rime-lince` 混合来源，Credits 仍包含多种许可和研究用途限制，训练语料与衍生权重缺少足够明确的公开再分发依据；因此不能把它们默认标为 Apache-2.0 或 MIT。训练者须自行审核数据、词表和派生权重的许可。

@@ -45,3 +45,10 @@ All training used strictly train/dev splits with zero acceptance/test/val leakag
 
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) — used for CPU / ARM64 mobile inference and benchmarking (`bench/ort_mobile_bench.cpp`).
 - [PyTorch](https://github.com/pytorch/pytorch) (BSD-style) & [Hugging Face Transformers](https://github.com/huggingface/transformers) (Apache-2.0) — used offline for training and export.
+
+## 7. v2 character-GRU tools and weight-distribution boundary
+
+- New source, micro sample, and documentation under `lm/training/` are covered by this repository's Apache-2.0 license.
+- The tools use user-installed Python, NumPy, PyTorch, ONNX, and ONNX Runtime; those dependencies are not copied into the repository and retain their upstream licenses.
+- The AISHELL-1, KdConv, and CrossWOZ corpora and the mixed `rime-lince` `base/ext` vocabulary used by the local experiment are not distributed in the repository or Release. The vocabulary Credits list GPL/LGPL, MIT, CC BY, CC BY-SA, research-use restrictions, and sources that have not been fully recovered, so the mixed vocabulary and derived GRU weights cannot be assumed to be Apache-2.0/MIT.
+- Because the public redistribution basis has not been established for every input and derivative, `v2.0.0-experimental` contains no GRU192/256/320 weights, training data, Qwen teacher weights, caches, raw logs, or failed D artifacts. Trainers must audit rights for their own data, vocabulary, and derived weights.

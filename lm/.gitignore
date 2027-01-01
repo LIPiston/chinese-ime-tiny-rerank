@@ -1,0 +1,6 @@
+artifacts/
+build/
+logs/
+data/
+.venv/
+*.gguf

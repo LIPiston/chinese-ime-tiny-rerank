@@ -45,3 +45,10 @@
 
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime)（MIT）— 用于 CPU / ARM64 端侧推理与真机测速（`bench/ort_mobile_bench.cpp`）。
 - [PyTorch](https://github.com/pytorch/pytorch)（BSD-style）与 [Hugging Face Transformers](https://github.com/huggingface/transformers)（Apache-2.0）— 用于离线训练与导出。
+
+## 7. v2 字符 GRU 工具和权重分发边界
+
+- `lm/training/` 中新增的训练、评测、校准、导出、验证源码、微型样例和文档属于本仓 Apache-2.0 范围。
+- 工具只依赖用户自行安装的 Python、NumPy、PyTorch、ONNX 和 ONNX Runtime；依赖本身不随仓库复制，许可证分别见其上游项目。
+- 本轮实验使用的 AISHELL-1、KdConv、CrossWOZ 语料和 `rime-lince` `base/ext` 混合词表不随仓库或 Release 分发。词表 Credits 列有 GPL/LGPL、MIT、CC BY、CC BY-SA、研究用途限制以及来源尚未完全恢复的项目，不能把混合词表或其派生 GRU 权重默认视为 Apache-2.0/MIT。
+- 因上述权利尚未逐项获得足够明确的公开再分发依据，`v2.0.0-experimental` 不包含 GRU192/256/320 权重、训练数据、Qwen 教师权重、缓存、原始日志或失败 D 产物。训练者必须自行审核自己的数据、词表和派生权重。

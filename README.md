@@ -1,8 +1,33 @@
-# chinese-ime-tiny-rerank
+# lince-ime-models
 
 **中文** | [English](README_en.md)
 
-轻量级、**非 LLM**、显式开源许可（**MIT / Apache-2.0**）的中文输入法端侧神经重排器（已在 `rime-lince-android` 中完成真机验证）。
+本仓库由 `chinese-ime-tiny-rerank` 更名而来，GitHub 地址是
+[LIPiston/lince-ime-models](https://github.com/LIPiston/lince-ime-models)。旧版
+`v1.0.0` 稳定模型包保持原样；本轮新增的字符 GRU 训练工具和实验摘要见下方
+“v2 实验工具”部分。
+
+## v2 实验工具
+
+[`lm/training/`](lm/training/) 提供路径可配置的语料转换、按 `group_id` 切分
+train/tune/test、词表生成/加载、GRU192/256/320 训练、top1/3/8 评测、tune-only
+校准、动态 INT8 ONNX 导出和分数/完整排序验证。入口和可替换语料格式见
+[`lm/TRAINING_GUIDE.md`](lm/TRAINING_GUIDE.md) / [English guide](lm/TRAINING_GUIDE_en.md)。
+
+GRU 是对输入法已有候选全集计算 `log P(candidate | context)` 的字符级 scorer，
+不是聊天模型、生成式输入法、可直接导入 Rime 的 `.gram`、APK 或拼音候选生成器。
+推荐 GRU256 作为平衡对照，GRU192 为轻量对照，GRU320 为参考；必须保留现有
+`qwen-zh-hans.gram`，仅在低置信度窄缝按需补强。OnePlus 7 055fc563 上完整
+候选组独立 scorer 合并 p95 为 11.923/9.802/14.648 ms（256/192/320），RSS
+增量为 28.48/26.61/31.41 MiB。旧 test 是重复诊断而非新盲测；INT8 完整排序一致率
+为 86.35%/88.65%（256/192），未通过完整排序门，不能仅凭速度推荐生产接管。
+公开摘要见 [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md)。
+
+本版本不发布 GRU 权重。实验使用的语料和 `rime-lince` 混合词表没有足够清晰的
+公开再分发依据，不能擅自套 Apache-2.0 或 MIT；Release 只包含代码、原创样例、
+文档和许可说明，不含训练数据、Qwen 权重、缓存、原始日志或失败 D 产物。
+
+旧版 v1.0.0 是轻量级、**非 LLM**、按上游许可分发的中文输入法端侧神经重排器（已在 `rime-lince-android` 中完成真机验证）；本次 v2 只新增可复用训练工具和实验摘要。
 
 - **端侧非 LLM**：基于 BERT 家族极小交叉编码器（Cross-Encoder），离线由 `Qwen/Qwen2.5-1.5B`（Apache-2.0，不随包分发）蒸馏得到。
 - **体积紧凑，按需下载**：经单字词表裁剪（`21,128 -> 5,483`）与动态 INT8 量化后，压缩包仅 `9.67 MB`（`minirbt-h256`，Apache-2.0）和 `12.93 MB`（`bge-small-zh-v15`，MIT）。
