@@ -585,7 +585,7 @@
       }
     }
   ],
-  "weight_distribution": "deferred pending specific AISHELL wording/source-binding review; see DISTRIBUTION_AUDIT.md",
+  "weight_distribution": "v2.1.0-experimental: owner explicitly selected Apache-2.0 for all three self-trained weights; source/input audit updated 2027-01-02",
   "quality": {
     "split": "test",
     "test_status": "reused exploratory old test, not new blind",

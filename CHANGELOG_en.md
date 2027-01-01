@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.1.0-experimental — 2027-01-02
+
+- Publish actual independent GRU256/192/320 INT8 model bundles plus source tools; owner explicitly grants Apache-2.0 for these weights only, retaining separate map/tool notices.
+- Resolve AISHELL publisher/license and transcript-to-intake provenance; correct local aishell_dev to a custom speaker pool, not official dev. Missing original tgz remains a traceability limitation, not a distribution ban.
+- Add manifest-checked text-to-native frontier inference, reproducible packaging, bilingual model-bundle guides and complete license texts; no training data, Qwen, raw logs or runtime libraries.
+- Preserve all experimental quality/latency caveats: failed INT8 full-ranking gate, reused proxy test, round3 GRU256 over12ms, replay/cold/end-to-end distinctions; old releases/tags and stable Latest unchanged.
+
+
 ## v2.0.1-experimental — 2027-01-02
 
 - Completed portable training/inference/graph optimization/Debug native tools and bilingual guides. The v2.0.0 tag is preserved; the new prerelease ships source tools only.

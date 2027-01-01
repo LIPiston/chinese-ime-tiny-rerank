@@ -4,10 +4,10 @@
 
 This repository was renamed from `chinese-ime-tiny-rerank`; its GitHub URL is
 [LIPiston/lince-ime-models](https://github.com/LIPiston/lince-ime-models). The old
-`v1.0.0` stable bundles remain unchanged. The character-GRU training tools and
-experiment summary are described below.
+`v1.0.0` stable bundles remain unchanged. The character-GRU training tools,
+experimental bundles and summary are described below.
 
-## v2 training tools
+## v2 tools and experimental bundles
 
 [`lm/training/`](lm/training/) provides path-configurable corpus conversion,
 `group_id`-disjoint train/tune/test splits, vocabulary generation/loading,
@@ -26,19 +26,17 @@ agreement was 86.35%/88.65% (256/192), below the full-ranking gate. Speed alone 
 not justify production takeover. GRU256 round 3 was 12.373 ms, above 12 ms; GRU192 passed 12 ms in all three rounds. None reached a pooled p95 of 8 ms. See the public summary at
 [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md).
 
-[v2.0.1-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental)
-is a **source-tool prerelease**, with no experimental GRU weights. The CE corpus contains
-92,510 AISHELL-1, 46,728 KdConv and 21,382 CrossWOZ rows. Candidate competition was
-synthesized; the source sentences were not wholly original, and D teacher labels were not used.
-The 5,483-token character map is reused byte-for-byte from v1 and is an ordered subset
-of the official MiniRBT vocabulary, not a copy of the mixed dictionary. KdConv/CrossWOZ
-declare Apache-2.0. OpenSLR33 lists Apache-2.0 but also says “free for academic use”;
-binding the historical converted transcript intake to a specific source archive also remains
-unverified. GRU uploads are deferred pending those checks, without asserting that training
-or weight distribution is prohibited. Review raw data, character selection and weights
-separately; see the [distribution audit](lm/DISTRIBUTION_AUDIT.md). The asset contains
-Apache/LGPL source, original examples, documentation and aggregate metrics, excluding
-corpora, historical vocabulary, Qwen, raw logs and failed D artifacts.
+[v2.1.0-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.1.0-experimental)
+supplies **three independent GRU256/192/320 INT8 ONNX experimental model bundles** plus reusable training tools.
+256 is the tune-selected research balance, 192 is lighter, and 320 is a reference. The full-ranking quantization gate still fails, so these are not production recommendations.
+The [model-bundle guide](lm/PRETRAINED_GUIDE_en.md) / [中文](lm/PRETRAINED_GUIDE.md) gives a working native Debug example, interfaces and private-runtime setup.
+
+The real CE corpus contains 92,510 AISHELL-1, 46,728 KdConv and 21,382 CrossWOZ rows; competition groups were synthesized, while rejected D labels were not consumed.
+OpenSLR, its metadata mirror and the original AISHELL authors explicitly state Apache-2.0. The transcript, reconstructed intake and frozen CE hashes are now bound.
+`aishell_dev` is a historical name for this project's custom speaker pool, **not the official dev split**. The original tgz is unavailable; no official-archive verification is claimed.
+The 5,483-token map is an ordered subset of the official MiniRBT vocabulary reused from v1, not a mixed-dictionary copy. Corpus, map and self-trained-weight rights are treated separately in the
+[distribution audit](lm/DISTRIBUTION_AUDIT.md) and bundled NOTICE / weight-license files; a data license does not choose the weight license.
+No corpora, chat records, Qwen, raw logs, runtime libraries or failed D artifacts are included. The earlier [v2.0.1 source prerelease](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental) is preserved.
 
 Minimal original sample (no historical corpus or pretrained model required):
 
@@ -57,7 +55,7 @@ The following historical v1 section describes the unchanged stable cross-encoder
 - **No LLM on device**: tiny BERT-family cross-encoders distilled offline from `Qwen/Qwen2.5-1.5B` (Apache-2.0, teacher not distributed).
 - **Compact & downloadable**: `9.67 MB` (`minirbt-h256`, Apache-2.0) and `12.93 MB` (`bge-small-zh-v15`, MIT) zip bundles after single-character vocabulary pruning (`21,128 -> 5,483`) and dynamic INT8 quantization.
 - **Fast on ARM64 CPU**: `5.0–9.8 ms` p50 latency per Top-5 rerank on Snapdragon 855 (`ort_mobile_bench.cpp`, ONNX Runtime `1.21.0`).
-- **Zero-leakage training**: trained strictly on train/dev splits of AISHELL-1, KdConv, and CrossWOZ.
+- **Zero-leakage training**: trained on a custom AISHELL-1 speaker pool (historically called dev, not the official dev split) and KdConv/CrossWOZ train.
 
 ## Repository Layout
 

@@ -18,7 +18,8 @@ def main():
     commit = subprocess.check_output(["git", "rev-parse", "--verify", args.ref + "^{commit}"], text=True).strip()
     names = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", commit], text=True).splitlines()
     fixed = {"LICENSE", "lm/README.md", "lm/NOTICE.md", "lm/DISTRIBUTION_AUDIT.md",
-             "lm/TRAINING_GUIDE.md", "lm/TRAINING_GUIDE_en.md"}
+             "lm/TRAINING_GUIDE.md", "lm/TRAINING_GUIDE_en.md", "lm/PRETRAINED_GUIDE.md",
+             "lm/PRETRAINED_GUIDE_en.md", "lm/MODEL_BUNDLE_NOTICE.md"}
     files = {}
     for name in names:
         if name in fixed or name.startswith(("LICENSES/", "lm/training/", "lm/reports/")):
@@ -51,8 +52,8 @@ python3 -m venv .venv
 
 Source commit: `{commit}`. Apache-2.0 additions and LGPL-2.1-or-later adaptations
 retain their file SPDX headers and complete license texts. Dependency installation
-is separate. Historical GRU weights await the specific checks in the audit;
-this archive grants no license to those excluded weights.
+is separate. Pretrained GRU weights are separate release assets with their own notices;
+this source-only archive does not contain or relicense those weights.
 """.encode()
     # An audit citation is a repository reference, not a bundled dependency.
     for name, data in list(files.items()):

@@ -106,14 +106,14 @@ python -m lm.training.native_check --binary lm/build/gru-debug/gru_256 \
 
 ## 源码包与核验
 
-正式源码预发布为 [v2.0.1-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental)，附件明确命名为 `source-tools`，不是模型包。从Git克隆中可重建：
+正式源码与成品预发布为 [v2.1.0-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.1.0-experimental)，其中 `source-tools` 是独立源码附件，三个 `gru*-int8` 是独立模型附件。从Git克隆中可重建源码附件：
 
 ```sh
-python -m lm.training.package_source --ref v2.0.1-experimental --output dist/source-tools.zip
+python -m lm.training.package_source --ref v2.1.0-experimental --output dist/source-tools.zip
 ```
 
 此工具只打包显式Git提交的训练源码、文档、原创样例和汇总指标，写入源码提交、文件大小/哈希和SHA256SUMS；不会扫描本地语料、权重或日志。解包后从目录根执行 `sha256sum -c SHA256SUMS`。首次失败的原生加载记录与后续独立续接的范围见[验证记录](reports/SOURCE_VALIDATION_2027-01-01.md)，不要把它描述成一次未中断的成功smoke。
 
 ## 许可
 
-源码按文件SPDX区分Apache-2.0与LGPL-2.1-or-later，见[NOTICE](NOTICE.md)和[分发审计](DISTRIBUTION_AUDIT.md)。原创样例可分发；本轮正式训练数据、历史字符映射、GRU权重、Qwen和D产物不在公开包内。训练者必须自己核验输入数据、词表及最终产物的使用和再分发权限。
+源码按文件SPDX区分Apache-2.0与LGPL-2.1-or-later，见[NOTICE](NOTICE.md)和[分发审计](DISTRIBUTION_AUDIT.md)。原创样例可分发；本轮正式训练数据、历史字符映射、GRU权重、Qwen和D产物不在source-tools源码包内；另列的成品模型资产包含获准权重及其必需字符映射。训练者必须自己核验输入数据、词表及最终产物的使用和再分发权限。

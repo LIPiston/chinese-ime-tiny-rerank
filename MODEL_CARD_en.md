@@ -4,7 +4,7 @@
 
 Lightweight, non-LLM neural cross-encoder rerankers for Chinese IME (e.g., Rime / Android) candidate reranking, fine-tuned via listwise distillation on zero-leakage public corpora and quantized to INT8 ONNX with pruned single-character vocabularies.
 
-> The first part of this card describes the stable cross-encoder bundles still supplied by the [v1.0.0 Release](https://github.com/LIPiston/lince-ime-models/releases/tag/v1.0.0). The v2 character GRU is an experiment and reusable training tool; its weights are withheld pending license review.
+> The first part of this card describes the stable cross-encoder bundles still supplied by the [v1.0.0 Release](https://github.com/LIPiston/lince-ime-models/releases/tag/v1.0.0). The v2 character GRU is a separate experimental model family with reusable training tools; see below.
 
 ## Model Variants
 
@@ -27,7 +27,7 @@ Exact SHA-256 digests are recorded in [models/manifest.json](models/manifest.jso
 
 Strictly uses training/development splits only (zero test/val/acceptance leakage):
 
-1. **AISHELL-1 `dev`** (OpenSLR SLR33, Apache-2.0): excludes acceptance speakers where `sha256(speaker)%100 < 20`.
+1. **AISHELL-1 custom speaker pool** (historical local name dev, not the official dev split; OpenSLR SLR33, Apache-2.0): excludes acceptance speakers where `sha256(speaker)%100 < 20`.
 2. **KdConv `train`** (`film`, `music`, `travel` `train.json`, Apache-2.0).
 3. **CrossWOZ `train`** (`train.json`, Apache-2.0).
 4. **Internal `train-tune` split**: deterministic 5% slice strictly inside the training pool (`sha256("neural-tune:" + source_group)%100 < 5`) used for early stopping and checkpoint selection.
@@ -76,18 +76,16 @@ Additional trained candidates (`minirbt-h288`, `hfl/rbt3`, `uer/chinese_roberta_
 
 On OnePlus 7, standalone scorer merged p95 was `11.923/9.802/14.648 ms` (256/192/320), with RSS deltas `28.48/26.61/31.41 MiB`. The frozen old test is a repeated diagnostic, not a new blind test; old-test corrected/harmed counts were GRU256 `47/2`, GRU192 `36/1`, and GRU320 `39/1`. Full INT8 ranking agreement was `86.35%` for GRU256 and `88.65%` for GRU192, below the full-ranking gate, so speed alone does not support a production recommendation. Simulated key replay and independent cold-start full-group scorer results are separate; replay is not a real pinyin decoder chain. End-to-end input action latency, normal production input, and protected input were not accepted. See [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md) and [`lm/TRAINING_GUIDE_en.md`](lm/TRAINING_GUIDE_en.md).
 
-[v2.0.1-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental)
-is a **source-tool prerelease**, with no experimental GRU weights. The CE corpus contains
-92,510 AISHELL-1, 46,728 KdConv and 21,382 CrossWOZ rows. Candidate competition was
-synthesized; the source sentences were not wholly original, and D teacher labels were not used.
-The 5,483-token character map is reused byte-for-byte from v1 and is an ordered subset
-of the official MiniRBT vocabulary, not a copy of the mixed dictionary. KdConv/CrossWOZ
-declare Apache-2.0. OpenSLR33 lists Apache-2.0 but also says “free for academic use”;
-binding the historical converted transcript intake to a specific source archive also remains
-unverified. GRU uploads are deferred pending those checks, without asserting that training
-or weight distribution is prohibited. Review raw data, character selection and weights
-separately; see the [distribution audit](lm/DISTRIBUTION_AUDIT.md). The asset contains
-Apache/LGPL source, original examples, documentation and aggregate metrics, excluding
-corpora, historical vocabulary, Qwen, raw logs and failed D artifacts.
+[v2.1.0-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.1.0-experimental)
+supplies **three independent GRU256/192/320 INT8 ONNX experimental model bundles** plus reusable training tools.
+256 is the tune-selected research balance, 192 is lighter, and 320 is a reference. The full-ranking quantization gate still fails, so these are not production recommendations.
+The [model-bundle guide](lm/PRETRAINED_GUIDE_en.md) / [中文](lm/PRETRAINED_GUIDE.md) gives a working native Debug example, interfaces and private-runtime setup.
+
+The real CE corpus contains 92,510 AISHELL-1, 46,728 KdConv and 21,382 CrossWOZ rows; competition groups were synthesized, while rejected D labels were not consumed.
+OpenSLR, its metadata mirror and the original AISHELL authors explicitly state Apache-2.0. The transcript, reconstructed intake and frozen CE hashes are now bound.
+`aishell_dev` is a historical name for this project's custom speaker pool, **not the official dev split**. The original tgz is unavailable; no official-archive verification is claimed.
+The 5,483-token map is an ordered subset of the official MiniRBT vocabulary reused from v1, not a mixed-dictionary copy. Corpus, map and self-trained-weight rights are treated separately in the
+[distribution audit](lm/DISTRIBUTION_AUDIT.md) and bundled NOTICE / weight-license files; a data license does not choose the weight license.
+No corpora, chat records, Qwen, raw logs, runtime libraries or failed D artifacts are included. The earlier [v2.0.1 source prerelease](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental) is preserved.
 
 GRU256 round 3 p95 was 12.373 ms; GRU192 passed 12 ms in all three rounds. None reached an independent pooled p95 of 8 ms.

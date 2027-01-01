@@ -4,10 +4,10 @@
 
 本仓库由 `chinese-ime-tiny-rerank` 更名而来，GitHub 地址是
 [LIPiston/lince-ime-models](https://github.com/LIPiston/lince-ime-models)。旧版
-`v1.0.0` 稳定模型包保持原样；本轮新增的字符 GRU 训练工具和实验摘要见下方
+`v1.0.0` 稳定模型包保持原样；本轮新增的字符 GRU 训练工具、实验成品和摘要见下方
 “v2 实验工具”部分。
 
-## v2 实验工具
+## v2 工具与实验成品
 
 [`lm/training/`](lm/training/) 提供路径可配置的语料转换、按 `group_id` 切分
 train/tune/test、词表生成/加载、GRU192/256/320 训练、top1/3/8 评测、tune-only
@@ -24,15 +24,17 @@ tune 选定 GRU256 作为研究平衡对照，GRU192 为轻量对照，GRU320 �
 256 第三轮 p95 为 12.373 ms，未过 12 ms；192 三轮均过 12 ms，三款合并 p95 均未达 8 ms。
 分轮、冷状态、模拟回放及质量详见 [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md)。
 
-本次 [v2.0.1-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental)
-发布的是**源码工具包**，不含本轮 GRU 权重。正式 CE 训练句来自 AISHELL-1 92,510 条、
-KdConv 46,728 条、CrossWOZ 21,382 条；自产的是候选竞争组，不是全部原句，D 教师标签未消费。
-5483 项字符映射直接复用 v1 包，是官方 MiniRBT 词表的有序子集，不是整个混合词典。
-KdConv/CrossWOZ 官方仓库明示 Apache-2.0；AISHELL 页面同时列 Apache-2.0 和
-“free for academic use”，历史转写 intake 与原始归档的绑定证据也待补全，因此暂缓权重上传，
-并非认定训练或衍生权重被禁止。原数据、字符筛选和权重分发分别审核，详见
-[`分发审计`](lm/DISTRIBUTION_AUDIT.md)。公开包仅含混合 Apache/LGPL 许可源码、原创样例、
-文档和汇总指标，不含语料、历史词表、Qwen、原始日志或失败 D 产物。
+本次 [v2.1.0-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.1.0-experimental)
+提供 **GRU256、GRU192、GRU320 三款独立 INT8 ONNX 实验成品包**，以及可复用训练工具。
+256 是 tune 选定的研究折中，192 较轻，320 供参考；完整排序量化门仍未通过，不作为生产推荐。
+[成品包用法](lm/PRETRAINED_GUIDE.md) / [English](lm/PRETRAINED_GUIDE_en.md) 给出原生 Debug 最小评分示例、接口和运行库准备步骤。
+
+正式 CE 原句来自 AISHELL-1 92,510 条、KdConv 46,728 条、CrossWOZ 21,382 条；自产的是候选竞争组，D 教师标签未消费。
+AISHELL 发布页、镜像元数据与原发布团队均明示 Apache-2.0；历史转写、重建 intake 与冻结 CE 的哈希链已核对。
+`aishell_dev` 是本项目自定义说话人池的历史名字，**不是官方 dev 划分**；未保留原始 tgz 是追溯局限，不是已核验官方归档的声明。
+5483 项字符映射是 v1 包及官方 MiniRBT 词表的有序子集，不是整个混合词典。语料、字符映射与自训练权重的授权分别说明于
+[分发审计](lm/DISTRIBUTION_AUDIT.md) 和包内 NOTICE / 权重许可文件，不能从数据许可替权重选择许可。
+公开成品不含语料、聊天记录、Qwen、原始日志、运行库或失败 D；旧 [v2.0.1 源码预发布](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental) 保持原样。
 
 最小原创样例（无需历史语料或预训练模型）：
 
@@ -45,12 +47,12 @@ python3 -m venv .venv
 完整命令和 ONNX 接口见[训练指南](lm/TRAINING_GUIDE.md)，私有运行时修复和实际验证范围见
 [源码验证记录](lm/reports/SOURCE_VALIDATION_2027-01-01.md)。此命令只做低成本 CPU 样例训练，不复现历史正式模型。
 
-旧版 v1.0.0 是轻量级、**非 LLM**、按上游许可分发的中文输入法端侧神经重排器（已在 `rime-lince-android` 中完成真机验证）；本次 v2 只新增可复用训练工具和实验摘要。
+旧版 v1.0.0 是轻量级、**非 LLM**、按上游许可分发的中文输入法端侧神经重排器（已在 `rime-lince-android` 中完成真机验证）；本次 v2 另提供字符 GRU 成品和可复用训练工具，仍属于实验发布。
 
 - **端侧非 LLM**：基于 BERT 家族极小交叉编码器（Cross-Encoder），离线由 `Qwen/Qwen2.5-1.5B`（Apache-2.0，不随包分发）蒸馏得到。
 - **体积紧凑，按需下载**：经单字词表裁剪（`21,128 -> 5,483`）与动态 INT8 量化后，压缩包仅 `9.67 MB`（`minirbt-h256`，Apache-2.0）和 `12.93 MB`（`bge-small-zh-v15`，MIT）。
 - **ARM64 CPU 毫秒级推理**：骁龙 855 真机（ONNX Runtime `1.21.0`，`batch=5, seq=10`）Top-5 重排 `p50` 仅 `5.0–9.8 ms`。
-- **严格零泄漏训练**：仅使用 AISHELL-1 `dev`（排除验收说话人）、KdConv `train`、CrossWOZ `train` 训练。
+- **严格零泄漏训练**：仅使用 AISHELL-1 自定义说话人训练池（本地历史名 `dev`，非官方 dev）、KdConv `train`、CrossWOZ `train` 训练。
 
 ## 仓库结构
 
@@ -218,7 +220,7 @@ python3 -m venv .venv
 pip install -r requirements.txt
 ```
 
-1. **挖掘零泄漏同音竞争组**（AISHELL-1 dev、KdConv train、CrossWOZ train + `rime/rime-lince` 词典）：
+1. **挖掘零泄漏同音竞争组**（AISHELL-1 自定义训练池、KdConv train、CrossWOZ train + `rime/rime-lince` 词典）：
 
    ```bash
    python3 scripts/mine_distill_candidates.py \

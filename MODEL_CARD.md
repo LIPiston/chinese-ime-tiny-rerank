@@ -4,7 +4,7 @@
 
 轻量级、**非 LLM** 的中文输入法端侧神经交叉编码器（Cross-Encoder）重排器。在零泄漏公开语料上通过列表级知识蒸馏微调，并经单字词表裁剪与动态 INT8 量化导出为 ONNX。
 
-> 上半部分描述 [v1.0.0 Release](https://github.com/LIPiston/lince-ime-models/releases/tag/v1.0.0) 中保持不变的稳定交叉编码器包。v2 字符 GRU 是实验工具和实验结果，权重因许可审计未发布。
+> 上半部分描述 [v1.0.0 Release](https://github.com/LIPiston/lince-ime-models/releases/tag/v1.0.0) 中保持不变的稳定交叉编码器包。v2 字符 GRU 为独立实验成品与可复用工具，见下方。
 
 ## 模型变体
 
@@ -27,7 +27,7 @@
 
 严格仅使用训练集/开发集，确保零测试集/验证集/验收集泄漏：
 
-1. **AISHELL-1 `dev`**（OpenSLR SLR33，Apache-2.0）：排除验收说话人（`sha256(speaker)%100 < 20`）。
+1. **AISHELL-1 自定义说话人池**（本地历史名 `dev`，非官方 dev；OpenSLR SLR33，Apache-2.0）：排除验收说话人（`sha256(speaker)%100 < 20`）。
 2. **KdConv `train`**（`film` / `music` / `travel` `train.json`，Apache-2.0）。
 3. **CrossWOZ `train`**（`train.json`，Apache-2.0）。
 4. **内部 `train-tune` 验证切分**：从训练池内部确定性切分 5%（`sha256("neural-tune:" + source_group)%100 < 5`），用于早停与检查点选择。
@@ -76,14 +76,16 @@
 
 OnePlus 7 独立 scorer 合并 p95（256/192/320）为 `11.923/9.802/14.648 ms`，RSS 增量为 `28.48/26.61/31.41 MiB`。冻结后的旧 test 只是重复诊断，不是新盲测；旧 test 改对/改错分别为 GRU256 `47/2`、GRU192 `36/1`、GRU320 `39/1`。INT8 完整排序一致率为 GRU256 `86.35%`、GRU192 `88.65%`，未达到完整排序门，因此速度结果不能单独支持生产推荐。模拟逐键缓存回放与独立冷启动整组 scorer 分开报告，回放不是真实拼音解码链；端到端输入法 action、正常生产输入和保护输入未验收。详见 [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md) 和 [`lm/TRAINING_GUIDE.md`](lm/TRAINING_GUIDE.md)。
 
-本次 [v2.0.1-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental)
-发布的是**源码工具包**，不含本轮 GRU 权重。正式 CE 训练句来自 AISHELL-1 92,510 条、
-KdConv 46,728 条、CrossWOZ 21,382 条；自产的是候选竞争组，不是全部原句，D 教师标签未消费。
-5483 项字符映射直接复用 v1 包，是官方 MiniRBT 词表的有序子集，不是整个混合词典。
-KdConv/CrossWOZ 官方仓库明示 Apache-2.0；AISHELL 页面同时列 Apache-2.0 和
-“free for academic use”，历史转写 intake 与原始归档的绑定证据也待补全，因此暂缓权重上传，
-并非认定训练或衍生权重被禁止。原数据、字符筛选和权重分发分别审核，详见
-[`分发审计`](lm/DISTRIBUTION_AUDIT.md)。公开包仅含混合 Apache/LGPL 许可源码、原创样例、
-文档和汇总指标，不含语料、历史词表、Qwen、原始日志或失败 D 产物。
+本次 [v2.1.0-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.1.0-experimental)
+提供 **GRU256、GRU192、GRU320 三款独立 INT8 ONNX 实验成品包**，以及可复用训练工具。
+256 是 tune 选定的研究折中，192 较轻，320 供参考；完整排序量化门仍未通过，不作为生产推荐。
+[成品包用法](lm/PRETRAINED_GUIDE.md) / [English](lm/PRETRAINED_GUIDE_en.md) 给出原生 Debug 最小评分示例、接口和运行库准备步骤。
+
+正式 CE 原句来自 AISHELL-1 92,510 条、KdConv 46,728 条、CrossWOZ 21,382 条；自产的是候选竞争组，D 教师标签未消费。
+AISHELL 发布页、镜像元数据与原发布团队均明示 Apache-2.0；历史转写、重建 intake 与冻结 CE 的哈希链已核对。
+`aishell_dev` 是本项目自定义说话人池的历史名字，**不是官方 dev 划分**；未保留原始 tgz 是追溯局限，不是已核验官方归档的声明。
+5483 项字符映射是 v1 包及官方 MiniRBT 词表的有序子集，不是整个混合词典。语料、字符映射与自训练权重的授权分别说明于
+[分发审计](lm/DISTRIBUTION_AUDIT.md) 和包内 NOTICE / 权重许可文件，不能从数据许可替权重选择许可。
+公开成品不含语料、聊天记录、Qwen、原始日志、运行库或失败 D；旧 [v2.0.1 源码预发布](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental) 保持原样。
 
 256 第三轮 p95 为 12.373 ms，192 三轮均低于 12 ms，三款独立合并 p95 均未达到 8 ms。

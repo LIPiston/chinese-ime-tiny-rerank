@@ -32,11 +32,11 @@
 
 | 官方来源 | 使用池 | 官方许可证据及范围 |
 | --- | --- | --- |
-| [AISHELL-1 / OpenSLR33](https://www.openslr.org/33/) | 排除验收说话人后的 dev 转写 | License 栏列 Apache-2.0，下载含语音和转写；同页另写 “free for academic use”，须核清其含义及历史转换 intake 的来源绑定。 |
+| [AISHELL-1 / OpenSLR33](https://www.openslr.org/33/) | 本项目自定义说话人池；本地历史名 dev，非官方 dev | OpenSLR、[镜像元数据](https://openslr.elda.org/resources/33/info.txt)及[原发布团队](https://arxiv.org/html/1709.05522v1#S1)明示 Apache-2.0 覆盖语音和转写；92,510 训练对全数绑定 v0.8 原文，哈希见审计。未发现academic-only或禁止权重公开条款。 |
 | [KdConv](https://github.com/thu-coai/KdConv) | film/music/travel train | 官方仓库根 [Apache-2.0](https://github.com/thu-coai/KdConv/blob/master/LICENSE)，README 将 data 目录列为数据集。 |
 | [CrossWOZ](https://github.com/thu-coai/CrossWOZ) | train | 官方仓库根 [Apache-2.0](https://github.com/thu-coai/CrossWOZ/blob/master/LICENSE)，README 将 data/crosswoz 列为数据。 |
 
-原数据再分发、训练使用和衍生权重公开是不同问题；不从某个原数据限制直接推出权重禁止分发。详细证据、哈希和待核实项见 [分发审计](lm/DISTRIBUTION_AUDIT.md)。
+原数据再分发、训练使用和衍生权重公开是不同问题；不从某个原数据限制直接推出权重禁止分发。详细证据、哈希和追溯局限见 [分发审计](lm/DISTRIBUTION_AUDIT.md)。
 
 ## 5. 字符词表筛选
 
@@ -51,4 +51,4 @@
 
 `lm/training/` 的 SPDX 文件头区分新增 Apache-2.0 工具/样例与 LGPL-2.1-or-later 适配训练/图优化/原生工具；不能统称全部 Apache。完整对应表见 [lm/NOTICE](lm/NOTICE.md)，许可文本在 LICENSE 和 LICENSES/。依赖由用户自行安装，不复制进源码资产。
 
-v2.0.1-experimental 只发布源码工具。三款 GRU 是本地 CE 自训练，不含 MiniRBT/Qwen 权重，也未使用未通过验收的 D 标签。权重暂缓上传的具体原因是第4节的 AISHELL 许可措辞和历史 intake 来源绑定尚未核清，而非把混合词典 Credits 自动当作权重禁令。本次不发布原语料、历史词表、实验 GRU、Qwen、缓存或原始日志；旧 v1 附件及其历史声明不被重写。
+v2.0.1-experimental 是保留不变的历史源码预发布；v2.1.0-experimental 独立提供真实 GRU192/256/320 INT8 成品及源码工具。三款从随机初始化做 CE 训练，不含 MiniRBT/Qwen 预训练权重，未消费失败 D 标签。AISHELL 发布方及转写/intake证据已解除来源与许可待核项，未留存原tgz仅是追溯局限，不是禁发依据。权利人明确为本次三款自有权重选择 Apache-2.0，各模型包单列完整文本，不能从语料许可推定。历史字符映射只随模型包分发并保留官方MiniRBT词表Apache-2.0归属；原生工具LGPL、新增适配器Apache各自保留。不上传语料、Qwen、缓存或原始日志，旧资产不覆盖。

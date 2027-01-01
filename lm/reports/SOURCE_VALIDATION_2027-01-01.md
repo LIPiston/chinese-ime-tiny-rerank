@@ -30,6 +30,6 @@
 
 ## 发布边界
 
-v2.0.1-experimental为源码工具预发布；旧v2.0.0标签保持原指向。公开包不含正式权重、历史词表、语料、原始训练/设备日志或Qwen。三款权重的具体待核实许可/来源问题见[分发审计](../DISTRIBUTION_AUDIT.md)。原创样例权重只在本地用于测试，不是正式可用成品。
+v2.0.1-experimental为源码工具预发布；旧v2.0.0标签保持原指向。公开包不含正式权重、历史词表、语料、原始训练/设备日志或Qwen。当时的待核来源问题已由[后续审计](../DISTRIBUTION_AUDIT.md)更新；新成品另发v2.1.0，原源码资产不覆盖。原创样例权重只在本地用于测试，不是正式可用成品。
 
 English: all three widths completed preparation, three CPU sample-training steps, evaluation, tune-only calibration, FP32/INT8 export, graph optimization and copied-bundle inference from a source-only clean tree, reusing installed dependencies read-only. The original overall smoke stopped at native loading (exit127); it was not relabeled successful. A validated private SONAME link and process-local library path fixed the loader, and native checks resumed on saved outputs without retraining. Every width passed8groups/24candidates with zero score difference and identical full order for optimized cache0/cache1 against the original graph. This is host/source validation, not a fresh dependency-install test, production quality acceptance or new phone benchmarking.

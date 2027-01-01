@@ -1,6 +1,6 @@
 # v2 分发审计 / Distribution audit
 
-核对日期：2027-01-01。本次发布 **v2.0.1-experimental 源码工具包**。GRU192/256/320 暂不公开上传：这是待核实状态，不是认定语料许可禁止训练或禁止发布权重。源码许可、语料使用、原数据再分发、字符词表、衍生权重必须分别判断。
+核对日期：2027-01-02。v2.0.1-experimental 源码预发布的历史记录保留；补充来源和许可审计后，v2.1.0-experimental 准备三款真实 GRU INT8 成品及工具。源码许可、语料使用、原数据再分发、字符词表、衍生权重分别判断；数据许可不替权利人选择权重许可。
 
 ## 实际消费了什么
 
@@ -19,13 +19,24 @@ KdConv 合计 **46,728**。这是分句去重后的 CE 行数，不是对话数�
 
 ## 语料许可及覆盖范围
 
-| 官方来源 | 本次查到的明示许可 | 使用、分发及待核实项 |
+| 官方来源 | 本次查到的明示许可 | 使用及分发依据 |
 | --- | --- | --- |
-| [AISHELL-1 / OpenSLR 33](https://www.openslr.org/33/) | 页面 License 栏为 Apache License v2.0；下载项明确包含 speech data and transcripts；同页介绍另写 “free for academic use” | Apache 表述支持许可使用，但不能擅自解释同页措辞是否另有限制。本地 intake 为转换后的转写，已有冻结文件哈希；尚缺原始归档版本/转写到 intake 的可复核绑定记录，以及上述措辞对公开衍生权重是否有额外条件的明确依据。暂缓三款权重上传；不据此断言禁止训练、禁止商业使用或权重必然受限。 |
+| [AISHELL-1 / OpenSLR 33](https://www.openslr.org/33/) | 页面 License 栏为 Apache License v2.0；下载项明确包含 speech data and transcripts | [官方镜像 info.txt](https://openslr.elda.org/resources/33/info.txt) 同样明示 Apache License v.2.0；[原发布团队论文第1节](https://arxiv.org/html/1709.05522v1#S1) 直接称 under Apache 2.0 license。“free for academic use”不是 academic only，未见禁止商业训练或权重发布条款。转写与冻结输入绑定证据如下；不再据此暂缓权重。 |
 | [KdConv](https://github.com/thu-coai/KdConv) | 仓库根 [Apache-2.0 LICENSE](https://github.com/thu-coai/KdConv/blob/master/LICENSE)，README 明确 `data/` 提供 train/dev/test | 覆盖官方仓库发布内容，未发现数据目录另列限制。本轮仅 train；这是可许可输入的证据，不是所有模型产物权利的自动担保。本次不再分发原语料。 |
 | [CrossWOZ](https://github.com/thu-coai/CrossWOZ) | 仓库根 [Apache-2.0 LICENSE](https://github.com/thu-coai/CrossWOZ/blob/master/LICENSE)，README 指向 `data/crosswoz` | 同上；本轮仅 train。 |
 
-语料不能直接再分发并不自动意味着权重不能发布，反过来可以训练也不自动清除所有公开分发义务。此处暂缓依据是具体证据和表述尚未核清，不是从原句或词典许可机械推导模型许可。
+语料再分发、训练使用与权重许可是三个问题。当前输入来源许可审查通过，不代表把数据许可自动套给自训练权重；每个公开模型包须由权利人单独明确权重许可，并保留词表及工具的第三方声明。
+
+## AISHELL 本地链条补充核对
+
+独立审计比对了以下证据；只公布计数、固定版本和哈希，不打包转写：
+
+- 冻结 train CE 中 AISHELL 的 **92,510 条 speaker + target 全部唯一对应本地 v0.8 转写**，涉及 **283 位说话人**。
+- 原转写 SHA256：`b5f33b9e0b47548e20a5ea4e504297f80df41d559133924c4e5b7b544c15b5c4`；Git blob：`05217b79e3df3f9ea07f667bf028e7b1a4e39d2a`。与 [AISHELL/AISHELL-1 固定 revision](https://huggingface.co/datasets/AISHELL/AISHELL-1/tree/bbe295d530192a4cd41644b711c9aecd087df653) 的同名转写文件一致。
+- 按历史步骤去空白、按序文本去重，重建 intake 与冻结输入逐字节一致，SHA256：`ea978d5371c0095777d8acbae6ae5bd6497f01033506251c356dacfffb5123dd`。
+- 冻结 CE 全文件 SHA256 仍为上面的 `e565bcbe...`，未改训练样本、模型、阈值或测试结果。
+
+`aishell_dev` 是**本项目自定义说话人划分**的历史池名，不是官方 dev，283 也不是官方 dev 说话人数。原始 tgz 未保留，因此不声称独立核验过官方归档；这属于历史追溯局限，不作为许可禁发条件。先前把 Apache 与 academic 措辞列为未决项的说明由本节更新，旧源码发布资产不覆盖。
 
 ## 5483 项词表核对
 
@@ -42,11 +53,11 @@ KdConv 合计 **46,728**。这是分句去重后的 CE 行数，不是对话数�
 
 | 组成 | 判断 |
 | --- | --- |
-| GRU192 / GRU256 / GRU320 | 本地训练、自有产物；同用上述 CE 和映射，因此三款公开上传均等待 AISHELL 来源绑定和许可措辞核清。未擅自指定权重开源许可。 |
+| GRU192 / GRU256 / GRU320 | 随机初始化、本地 CE 自训练；输入来源许可核对通过。权利人于2027-01-02明确将三款自有权重以Apache-2.0公开发布，各包附WEIGHTS_LICENSE完整文本；这是独立授权，不以训练数据许可代选。 |
 | 新增工具源码及构建文件 | Apache-2.0 新增部分、LGPL-2.1-or-later 适配部分按文件 SPDX 发布，完整许可文本随附，见 [NOTICE](NOTICE.md)。 |
 | 原创24行微型样例 | Apache-2.0；为演示新写，非原语料或个人记录，不是质量基准。 |
-| Qwen / 教师标签 / 失败D / 历史完整语料及词表 | 不包含于公开源码资产。 |
+| Qwen / 教师标签 / 失败D / 历史完整语料 | 不包含于任何新公开资产。历史裁剪字符映射只进入模型包，不进入 source-tools。 |
 
-本地审计包显式标记 `LOCAL-ONLY-NOT-CLEARED-FOR-DISTRIBUTION`，只供校验和及解包推理核对，不上传。旧 v1 附件按原历史保留；这里既不重授旧附件许可，也不把它们的历史声明当作新 GRU 权利已核清的证据。
+先前本地审计包显式标记 `LOCAL-ONLY-NOT-CLEARED-FOR-DISTRIBUTION`，作为历史证据保留且不直接上传；公开成品采用新独立包、完整声明和校验和。旧 v1 与 v2.0.1 附件按历史保留，不覆盖，也不通过本审计重新授予旧附件许可。
 
-English: the 160,620 CE rows come from AISHELL-1 (92,510), KdConv (46,728) and CrossWOZ (21,382), not wholly original synthetic text. Candidate competition was synthesized, while D teacher labels were not consumed. The 5,483-token map is byte-identical to the old v1 bundle and an ordered subset of the Apache-declared official MiniRBT vocabulary, not a copy of the mixed dictionary. Dictionary-assisted character selection does not automatically impose all dictionary terms on trained weights. KdConv and CrossWOZ publish root Apache-2.0 licenses; OpenSLR33 declares Apache-2.0 for speech/transcripts but also says “free for academic use.” The unresolved items are reconciling that wording and binding the historical converted intake to a specific source archive/transcript. All three GRU uploads are deferred pending those checks, without asserting that training or weight distribution is prohibited. This prerelease distributes reusable source tools only.
+English: the 160,620 CE rows comprise AISHELL-1 (92,510), KdConv (46,728) and CrossWOZ (21,382), not wholly original text; rejected D labels were never consumed. All three corpora explicitly publish Apache-2.0. OpenSLR metadata and the original AISHELL authors confirm the license; “free for academic use” is not an academic-only restriction. The audit uniquely matches all 92,510 speaker/target pairs (283 speakers) to v0.8 transcripts, binds the fixed upstream file and reconstructed intake by the hashes above, and retains the unchanged CE hash. The local name aishell_dev denotes a custom speaker split, not official dev. No official tgz verification is claimed. The 5,483-token map is an ordered subset of the Apache-declared official MiniRBT vocabulary, reused byte-for-byte from v1, not a mixed-dictionary copy. These findings resolve the former input-source/license hold; they do not automatically choose a license for self-trained weights. The owner explicitly selected Apache-2.0 for all three self-trained weights on 2027-01-02; each model bundle records that separate grant and distinct map/tool notices. Source assets exclude historical maps and weights; model assets include the required character map, never corpora/Qwen/raw logs. Historical releases and local audit-only packages remain unchanged.

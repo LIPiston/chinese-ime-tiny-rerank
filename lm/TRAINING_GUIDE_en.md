@@ -106,14 +106,14 @@ python -m lm.training.native_check --binary lm/build/gru-debug/gru_256 \
 
 ## Source package and verification
 
-The [v2.0.1-experimental prerelease](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental) supplies an explicitly named `source-tools` asset, not a model bundle. Rebuild it from a Git clone:
+The [v2.1.0-experimental prerelease](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.1.0-experimental) supplies one explicitly named `source-tools` asset and three separately named model bundles. Rebuild the source asset from a Git clone:
 
 ```sh
-python -m lm.training.package_source --ref v2.0.1-experimental --output dist/source-tools.zip
+python -m lm.training.package_source --ref v2.1.0-experimental --output dist/source-tools.zip
 ```
 
 The packager reads only the selected Git commit's training source, documentation, original sample and aggregate metrics. It records the source commit, file hashes/sizes and SHA256SUMS, without scanning local corpora, weights or logs. Run `sha256sum -c SHA256SUMS` from the extracted root. The [validation record](reports/SOURCE_VALIDATION_2027-01-01.md) distinguishes the preserved native loader failure from the separately resumed checks; it does not claim one uninterrupted successful smoke.
 
 ## License
 
-File SPDX headers distinguish Apache-2.0 additions from LGPL-2.1-or-later adaptations; see [NOTICE](NOTICE.md) and [distribution audit](DISTRIBUTION_AUDIT.md). The sample is original and redistributable. Historical training data, historical character map, GRU weights, Qwen resources and D artifacts are excluded. Audit rights for your own data, vocabulary and derivatives separately.
+File SPDX headers distinguish Apache-2.0 additions from LGPL-2.1-or-later adaptations; see [NOTICE](NOTICE.md) and [distribution audit](DISTRIBUTION_AUDIT.md). The sample is original and redistributable. The source-tools archive excludes historical data/maps/weights, Qwen and D artifacts; separately named pretrained assets carry the model and its required character map under their own notices. Audit rights for your own data, vocabulary and derivatives separately.

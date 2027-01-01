@@ -172,4 +172,4 @@ RTX5060串行训练；两款均3层、vocab5483、seed20270101、12000步、batc
 
 可移植[训练指南](../TRAINING_GUIDE.md)及[English guide](../TRAINING_GUIDE_en.md)提供数据转换、分组切分、词表、三宽度训练、评测、校准、INT8导出、图优化、最小推理和Debug原生核对。工具不依赖相邻Android仓，CPU微型样例不复现历史BF16权重或生产gram门控。实际验证范围见[源码验证记录](SOURCE_VALIDATION_2027-01-01.md)。
 
-[分发审计](../DISTRIBUTION_AUDIT.md)列出CE来源和上游词表核对；公开预发布只含源码工具。D保持暂停，未使用其未验收标签。现有gram应保留，未确认满足全部质量、热状态与性能要求的生产方案。
+[分发审计](../DISTRIBUTION_AUDIT.md)列出CE来源和上游词表核对；v2.0.1为保留的历史源码预发布，后续v2.1.0在来源审计和权利人明确选择Apache-2.0后独立发布三款实际INT8成品，见[成品指南](../PRETRAINED_GUIDE.md)。D保持暂停，未使用其未验收标签。现有gram应保留，未确认满足全部质量、热状态与性能要求的生产方案。
