@@ -1,90 +1,119 @@
-# 字符 GRU 训练指南
+# 字符 GRU 训练与推理指南
 
-本指南面向希望用**自己获准使用的语料**重新训练端侧中文输入法候选重排器的开发者。入口是 [`training/pipeline.py`](training/pipeline.py)，它只读取命令行明确指定的文件；不会扫描相邻仓库、模型缓存、用户目录或设备数据。
+[English](TRAINING_GUIDE_en.md) · [源码入口](training/pipeline.py) · [验证记录](reports/SOURCE_VALIDATION_2027-01-01.md) · [模型用途和实验限制](reports/GRU_V2_REPORT_2027-01-01.md)
 
-## 模型用途
+这是供第三方使用**自己获准的语料**训练三层 GRU192/256/320 的可复用工具。模型对 IME 已生成的候选计算 `sum log P(candidate | BOS + context)`：没有 EOS 或长度归一化，不生成拼音候选，不是聊天模型、`.gram`、APK 或可直接导入 Rime 的文件。保留既有 `.gram` 和候选全集，生产策略还需独立设计保护条件和硬超时。
 
-这是一个三层字符级因果 GRU 重排器。它对输入法已经产生的候选全集逐候选计算 `log P(candidate | context)`，再由调用方按需补充候选排序。它不是聊天模型、生成式输入法、`.gram` 生成器或 APK，也不能单独产生拼音候选。生产接入仍需保留输入法原候选和现有 `.gram`，建议只在低置信度时触发，并设置硬超时；独立 scorer 的耗时不等于端到端输入法耗时。
+## 安装和低成本 CPU 样例
 
-可用宽度是 `192`、`256`、`320`。`256` 是本轮实验的首选平衡点，`192` 是更小的速度对照，`320` 是参考基线。宽度选择只应在 train/tune 决定，冻结后再评测 test。
+从仓库根运行，Python 3.10+，Linux 原生验证还需 `readelf`、CMake 3.24+ 和 C++17 编译器。仅 Python 样例不依赖 Android 仓、GPU、私人文件或本机缓存。
 
-## 依赖与硬件
-
-```bash
+```sh
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt -r lm/training/requirements.txt
+.venv/bin/pip install -r lm/training/requirements.txt
+.venv/bin/python -m unittest lm.training.test_data -v
+.venv/bin/python -m lm.training.smoke --output runs/cpu-smoke
 ```
 
-CPU 可运行样例和小规模调试。正式训练建议 Linux、Python 3.10+、PyTorch 2.1+；RTX 5060 级别 GPU 可用于本仓同预算实验。导出和验证需要 `onnx`、`onnxruntime`。CUDA 版 PyTorch 需按 PyTorch 官方说明安装，不能把本机 CUDA 环境写进数据清单。
+样例为24行原创短句，各宽度只训练3步；生成 split、词表、checkpoint、tune/test分数、校准、FP32/INT8图、优化图及解包推理结果。若量化排序门失败，`verify-int8.json` 会保留 `passed:false`；样例流程完成不等于真实模型质量通过。默认输出拒绝覆盖，请用新目录保存下一次实验。
 
-## 输入格式
+实测依赖是 Python 3.12、PyTorch 2.11.0+cu128（本次只用CPU）、NumPy 2.5.5、ONNX 1.24.0、ORT 1.32.0，精确包版本另列于 [`requirements-tested.txt`](training/requirements-tested.txt)。CUDA PyTorch 的安装按其官方说明选择适合的平台；CPU样例不需要CUDA。正式12000步训练建议GPU，历史匹配预算实验在RTX5060上进行，不能根据24行样例外推训练时长或质量。
 
-输入是 UTF-8 JSONL（也接受 JSON 数组和 `.json.gz`），每行至少有：
+## 自带语料与防泄漏
+
+UTF-8 JSONL、JSONL.GZ 或 JSON 数组，每行格式如下：
 
 ```json
-{"group_id":"speaker-12/dialogue-3","speaker":"speaker-12","dialogue_id":"dialogue-3","context":"今天的天气","target":"很好","candidates":["很好","好看","好喝"]}
+{"id":"example-001","namespace":"my-corpus","group_id":"speaker12-dialogue3","speaker":"speaker12","dialogue_id":"dialogue3","context":"今天的天气","target":"很好","candidates":["很好","好看","好喝"]}
 ```
 
-`speaker` 和 `dialogue_id` 用于审计；`group_id` 必须标识完整说话人或完整对话，防止同一说话人/对话跨 split 泄漏。`context` 是已上文，`target` 是金标准候选，`candidates` 是候选全集；若没有候选列表，转换器会只保留 target，训练仍可运行但无法做候选排序评测。不要放入用户输入、聊天导出或未经许可的语料。
+`group_id` 必须稳定且不可省略，不得把同一人的相邻句简单按行编号拆分。转换器把同 namespace 内共享 group、speaker 或 dialogue 的记录组成连通组，再按 SHA256 整组划分；跨语料身份也有关联时应显式合并身份，不能靠改 namespace 掩盖泄漏。没有 speaker/dialogue 的语料也必须先构建可信 group。ID须唯一。
 
-## 从自己的数据准备 split 和词表
+提供的候选必须包含 target；工具拒绝向候选集中偷偷注入金标准。省略 candidates 时只用 target，能训练但没有候选排序评测意义。保留完整上下文和候选顺序，不混入用户输入、聊天导出或未获准的数据。工具只打开显式文件，不替你下载语料；请从数据拥有方的官方渠道自行取得许可和文件，并记录来源、版本和校验和。
 
-整组按稳定 SHA-256 分到 train/tune/test，任何同一 `group_id` 不会跨 split。词表默认只从 train split 的显式记录派生，并固定 `<pad> <unk> <bos>` 前三项；也可用自己生成并审计过的 `vocab.txt`。
-
-```bash
-python3 -m lm.training.pipeline prepare \
-  --input /path/to/approved.jsonl \
-  --output runs/example-data \
-  --test-percent 10 --tune-percent 10 \
-  --seed my-corpus-v1
+```sh
+python -m lm.training.pipeline prepare --input /path/to/approved.jsonl \
+  --output runs/data --test-percent 10 --tune-percent 10 --seed my-corpus-v1
 ```
 
-命令输出 `train.jsonl`、`tune.jsonl`、`test.jsonl`、`vocab.txt` 和 `manifest.json`。检查 manifest 中的源文件 SHA、分区数量和词表 SHA 后再训练。相同来源的同一说话人/对话必须使用相同 `group_id`；若语料本身没有分组标识，应先在外部转换为上述格式，而不是以每行作为独立组。
+切分后按test、tune、train优先，剔除跨分区完全相同的context/target/candidate及任意共享8字子串，并去掉相同记录。数据太少或连接过密导致空分区时会失败，不能把训练数据挪入test冒充盲测。`manifest.json` 记录规则、数量、删除数、输入和输出哈希；词表只从train派生，前三项固定 `<pad>`、`<unk>`、`<bos>`。可用 `--vocab /path/to/audited-vocab.txt` 显式载入自己审计过的字符映射；checkpoint按完整词表字节SHA绑定，不接受同大小重排。
 
-## 训练 192/256/320
+## 训练、评测和校准
 
-下面是低成本 CPU 冒烟；正式训练把 `--steps` 调到预先冻结的预算，并把 `--device cuda` 设为可用 GPU。每个宽度用不同输出目录，避免覆盖检查点。
-
-```bash
-python3 -m lm.training.pipeline train \
-  --data runs/example-data --output runs/gru256 \
-  --width 256 --steps 12000 --batch-size 64 \
-  --seed 20270101 --device cuda --threads 4
-
-python3 -m lm.training.pipeline train --data runs/example-data --output runs/gru192 \
-  --width 192 --steps 12000 --batch-size 64 --seed 20270101 --device cuda
-python3 -m lm.training.pipeline train --data runs/example-data --output runs/gru320 \
-  --width 320 --steps 12000 --batch-size 64 --seed 20270101 --device cuda
-```
-
-训练只用 train，按 tune 字符交叉熵选择 `best.pt`；`training.json` 记录 seed、宽度、步数、参数量、最佳 step 和词表绑定。相同实验比较宽度时保持 seed、batch、优化器、dropout、字符预算和 tune 规则一致。
-
-## 评测、校准和导出
-
-先在 tune 上生成分数并拟合校准；冻结校准后才在 test 上运行一次最终评测。阈值不得从 test 重新拟合。
-
-```bash
-python3 -m lm.training.pipeline evaluate --data runs/example-data \
-  --checkpoint runs/gru256/best.pt --split tune \
-  --output runs/gru256/tune.scores.jsonl
-python3 -m lm.training.pipeline calibrate --scores runs/gru256/tune.scores.jsonl \
+```sh
+python -m lm.training.pipeline train --data runs/data --output runs/gru256 \
+  --width 256 --steps 12000 --batch-size 64 --seed 20270101 --device cuda \
+  --gru-dropout .1 --context-dropout .3 --lr .001 --weight-decay .01
+python -m lm.training.pipeline evaluate --data runs/data --checkpoint runs/gru256/best.pt \
+  --split tune --output runs/gru256/tune.jsonl
+python -m lm.training.pipeline calibrate --scores runs/gru256/tune.jsonl \
   --output runs/gru256/calibration.json
-python3 -m lm.training.pipeline evaluate --data runs/example-data \
-  --checkpoint runs/gru256/best.pt --split test \
-  --output runs/gru256/test.scores.jsonl
-python3 -m lm.training.pipeline export --data runs/example-data \
-  --checkpoint runs/gru256/best.pt --output runs/gru256-onnx
-python3 -m lm.training.pipeline verify --data runs/example-data \
-  --checkpoint runs/gru256/best.pt --onnx runs/gru256-onnx/model-int8.onnx \
-  --split tune --output runs/gru256-onnx/verify.json
+python -m lm.training.pipeline evaluate --data runs/data --checkpoint runs/gru256/best.pt \
+  --split test --output runs/gru256/test.jsonl
 ```
 
-导出目录包含 FP32 `model-fp32.onnx`、动态 per-channel QInt8 `model-int8.onnx` 和 `export.json`。验证会报告逐候选分数最大差、平均差和完整排序一致率；量化后排序门失败时应保留 FP32/INT8 对照并继续使用 `.gram` 护栏，不能只凭 top1 一致就宣称等价。
+192或320只需改 `--width` 和独立输出目录。CPU短跑可设 `--device cpu --steps 3 --batch-size 2 --eval-every 2 --threads 2`。训练只读train，用tune字符交叉熵选 `best.pt`，`training.json` 记录实际字符数、seed、参数、配置和代码/词表/数据清单哈希。比较宽度时须自行冻结同一数据、采样、字符预算、seed和选择规则。
 
-## 运行时接口
+这是可复用的FP32参考训练配方；历史正式实验用BF16前向及另一冻结样本流。工具不含历史字符映射或语料，**不能据这些命令声称逐字节复现历史权重**。样例或新数据的分数也不能引用历史手机指标作为实测结果。
 
-ONNX 图是单步递归图：`ids` 为 `int64[batch]`，`state` 为 `float32[3,batch,width]`；输出 `logp` 为 `float32[batch,vocab]`，`next_state` 为同形 state。调用方先以 `<bos>` 和 context 逐字推进 state，再对每个完整候选逐字累加其对应 `logp`。候选顺序、上下文和计时边界必须与基线相同；不能用缓存整组结果冒充加速。模型本身不保存跨按键状态，跨按键复用必须由调用方按候选 frontier 和上下文失效条件维护。
+校准入口只做神经分数中心/尺度和margin分位数统计，强制核对配套 `*.summary.json` 的tune标签与分数SHA。它不是历史 `.gram` 代理的 scale/bias/τ10/flip8策略，也不是已经验证的生产触发器。选型和门控应只在train/tune开发；冻结后再一次性评测test。
 
-## 数据与许可
+## 导出和最小可用推理
 
-样例 JSONL 和 `lm/training/` 工具由本仓 Apache-2.0 覆盖。正式训练语料、词表及派生权重必须由训练者逐项确认可使用和可再分发；本仓实验使用的 AISHELL/KdConv/CrossWOZ 及 `rime-lince` 混合词典来源不随代码发布，且本轮没有足够依据公开分发 GRU 权重。因此本 Release 只发布可复用代码、样例和文档，不发布训练语料、缓存、Qwen 权重或实验 GRU 权重。
+```sh
+python -m lm.training.pipeline export --data runs/data --checkpoint runs/gru256/best.pt \
+  --output runs/gru256-onnx
+python -m lm.training.pipeline verify --data runs/data --checkpoint runs/gru256/best.pt \
+  --onnx runs/gru256-onnx/model-int8.onnx --split tune --output runs/gru256-onnx/verify.json
+python -m lm.training.infer --bundle runs/gru256-onnx --context 今天天气 --candidates 很好 好看 好喝
+python -m lm.training.optimize --model runs/gru256-onnx/model-int8.onnx \
+  --output runs/gru256-onnx/graphs --width 256
+```
+
+导出目录包含FP32/动态per-channel QInt8图、`vocab.txt`及绑定文件大小与SHA的`export.json`；`infer`仅需NumPy和ORT，启动时核对清单，输出原候选顺序分数和排序索引。它是逐候选batch1参考路径。动态量化的分数依赖激活批次，不能把batch1结果当成原生frontier/trie路径的等价证明。
+
+单步ONNX接口：`ids:int64[batch]`、`state:float32[3,batch,width]` → `logp:float32[batch,vocab]`、`next_state`。先逐字推进BOS和context，再逐字累加完整候选。默认验证门为总分最大差≤0.25和完整排序一致率≥99.5%；失败非零退出，`--no-fail`仅保留诊断且不会改变 `passed`。本轮真实INT8全排序门未过，不因微型样例通过而改变结论。
+
+## 独立 Debug 原生路径和私有 ORT 运行时
+
+从ONNX Runtime官方发行包准备与目标架构兼容的库和头文件、从nlohmann/json官方项目准备include目录；依赖路径均须明确传入，不依赖忽略目录里的第三方源码。主机示例：
+
+```sh
+cmake -S lm/training/native -B lm/build/gru-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+  -DORT_HEADERS=/path/to/ort/include -DORT_LIBRARY=/path/to/libonnxruntime.so.VERSION \
+  -DJSON_INCLUDE=/path/to/json/include -DVOCAB_SIZE=YOUR_VOCAB_SIZE
+cmake --build lm/build/gru-debug -j2
+python -m lm.training.runtime --library /path/to/libonnxruntime.so.VERSION \
+  --headers /path/to/ort/include --binary lm/build/gru-debug/gru_256 \
+  --expected-version YOUR_ORT_VERSION --output lm/build/ort-private
+```
+
+运行时工具先检查DT_NEEDED、真实SONAME、ELF架构、实际ORT版本和构建头请求的API是否被该库提供，之后仅在工作区忽略目录建对应链接，不sudo、不改共享安装。不同发行号只有经API检查兼容才接受；本次头API21和库1.32.0通过实际 `GetApi(21)` 核对。该准备命令拒绝覆盖。用其 `--run` 可在同一命令中启动已核对的二进制；后续调用也可使用一次性的 `LD_LIBRARY_PATH=/absolute/private/runtime ...`，不要全局export。
+
+原生输入为JSONL：`{"id":"one","context_ids":[...],"candidate_ids":[[...],[...]]}`，token按导出词表逐字符映射，UNK=1、BOS=2由工具添加，context_ids不含BOS。独立整组无跨键缓存：
+
+```sh
+LD_LIBRARY_PATH="$PWD/lm/build/ort-private" lm/build/gru-debug/gru_256 \
+  --mode projected --graphs runs/gru256-onnx/graphs --threads 2 \
+  --input /path/to/native-input.jsonl --scores runs/native-scores.jsonl \
+  --seconds 60 --warmup 3 --cache 0
+python -m lm.training.native_check --binary lm/build/gru-debug/gru_256 \
+  --model runs/gru256-onnx/model-int8.onnx --graphs runs/gru256-onnx/graphs \
+  --input /path/to/native-input.jsonl --runtime lm/build/ort-private --output runs/native-check
+```
+
+`native_check`逐项核对原图与优化图cache0/cache1，要求分差严格<1e-5且完整排序相同。可用 `smoke` 的三个依赖参数一次完成原生微型检查；不提供时只做Python流程。这里没有Android/端到端IME集成承诺；手机测试需要另外的NDK/arm64依赖和独立设备协议。
+
+## 源码包与核验
+
+正式源码预发布为 [v2.0.1-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental)，附件明确命名为 `source-tools`，不是模型包。从Git克隆中可重建：
+
+```sh
+python -m lm.training.package_source --ref v2.0.1-experimental --output dist/source-tools.zip
+```
+
+此工具只打包显式Git提交的训练源码、文档、原创样例和汇总指标，写入源码提交、文件大小/哈希和SHA256SUMS；不会扫描本地语料、权重或日志。解包后从目录根执行 `sha256sum -c SHA256SUMS`。首次失败的原生加载记录与后续独立续接的范围见[验证记录](reports/SOURCE_VALIDATION_2027-01-01.md)，不要把它描述成一次未中断的成功smoke。
+
+## 许可
+
+源码按文件SPDX区分Apache-2.0与LGPL-2.1-or-later，见[NOTICE](NOTICE.md)和[分发审计](DISTRIBUTION_AUDIT.md)。原创样例可分发；本轮正式训练数据、历史字符映射、GRU权重、Qwen和D产物不在公开包内。训练者必须自己核验输入数据、词表及最终产物的使用和再分发权限。

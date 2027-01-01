@@ -1,0 +1,68 @@
+{
+  "192": {
+    "groups": 8,
+    "candidates": 24,
+    "input_sha256": "e808e8f8a23b9a9f62434ba9eaee2738d4d6fe9d46f3643f2a77d1c609bbeee9",
+    "model_sha256": "68561fbdeba30c7999ec4188404a3af36d10409bc2e6d10506277dd3a657e555",
+    "runtime_version": "1.32.0",
+    "header_api": 21,
+    "checks_cache0_cache1": [
+      {
+        "max_abs_score_diff": 0.0,
+        "full_order_identical": true,
+        "passed": true
+      },
+      {
+        "max_abs_score_diff": 0.0,
+        "full_order_identical": true,
+        "passed": true
+      }
+    ],
+    "passed": true,
+    "scope": "same-platform full frontier scoring; no timing claims; cache only holds recurrent states"
+  },
+  "256": {
+    "groups": 8,
+    "candidates": 24,
+    "input_sha256": "e808e8f8a23b9a9f62434ba9eaee2738d4d6fe9d46f3643f2a77d1c609bbeee9",
+    "model_sha256": "bc71ca554ba11c5f8d75e6f3b33203073c200574ddd3fae9e48eb67666405283",
+    "runtime_version": "1.32.0",
+    "header_api": 21,
+    "checks_cache0_cache1": [
+      {
+        "max_abs_score_diff": 0.0,
+        "full_order_identical": true,
+        "passed": true
+      },
+      {
+        "max_abs_score_diff": 0.0,
+        "full_order_identical": true,
+        "passed": true
+      }
+    ],
+    "passed": true,
+    "scope": "same-platform full frontier scoring; no timing claims; cache only holds recurrent states"
+  },
+  "320": {
+    "groups": 8,
+    "candidates": 24,
+    "input_sha256": "e808e8f8a23b9a9f62434ba9eaee2738d4d6fe9d46f3643f2a77d1c609bbeee9",
+    "model_sha256": "9d678e7300682655c9c07fb9e97f62f95f191a03fdce69f448f3d48ffe088d6a",
+    "runtime_version": "1.32.0",
+    "header_api": 21,
+    "checks_cache0_cache1": [
+      {
+        "max_abs_score_diff": 0.0,
+        "full_order_identical": true,
+        "passed": true
+      },
+      {
+        "max_abs_score_diff": 0.0,
+        "full_order_identical": true,
+        "passed": true
+      }
+    ],
+    "passed": true,
+    "scope": "same-platform full frontier scoring; no timing claims; cache only holds recurrent states"
+  }
+}

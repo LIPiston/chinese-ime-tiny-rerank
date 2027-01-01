@@ -74,6 +74,20 @@ Additional trained candidates (`minirbt-h288`, `hfl/rbt3`, `uer/chinese_roberta_
 
 [`lm/training/`](lm/training/) can train three-layer character GRU192, GRU256, or GRU320 models from a trainer's own authorized corpus and export dynamic INT8 ONNX. GRU256 is the balance comparison from this run, GRU192 is the lightweight comparison, and GRU320 is the reference. The model scores the complete candidate set produced by an IME; it is not a chat model, generator, Rime `.gram`, or APK. Keep the existing `qwen-zh-hans.gram` and use the scorer only for low-confidence reinforcement.
 
-On OnePlus 7 055fc563, standalone scorer merged p95 was `11.923/9.802/14.648 ms` (256/192/320), with RSS deltas `28.48/26.61/31.41 MiB`. The frozen old test is a repeated diagnostic, not a new blind test; old-test corrected/harmed counts were GRU256 `47/2`, GRU192 `36/1`, and GRU320 `39/1`. Full INT8 ranking agreement was `86.35%` for GRU256 and `88.65%` for GRU192, below the full-ranking gate, so speed alone does not support a production recommendation. Simulated key replay and independent cold-start full-group scorer results are separate; replay is not a real pinyin decoder chain. End-to-end input action latency, normal production input, and protected input were not accepted. See [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md) and [`lm/TRAINING_GUIDE_en.md`](lm/TRAINING_GUIDE_en.md).
+On OnePlus 7, standalone scorer merged p95 was `11.923/9.802/14.648 ms` (256/192/320), with RSS deltas `28.48/26.61/31.41 MiB`. The frozen old test is a repeated diagnostic, not a new blind test; old-test corrected/harmed counts were GRU256 `47/2`, GRU192 `36/1`, and GRU320 `39/1`. Full INT8 ranking agreement was `86.35%` for GRU256 and `88.65%` for GRU192, below the full-ranking gate, so speed alone does not support a production recommendation. Simulated key replay and independent cold-start full-group scorer results are separate; replay is not a real pinyin decoder chain. End-to-end input action latency, normal production input, and protected input were not accepted. See [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md) and [`lm/TRAINING_GUIDE_en.md`](lm/TRAINING_GUIDE_en.md).
 
-This Release contains no v2 GRU weights. The experiment vocabulary comes from a mixed-source `rime-lince` dictionary whose Credits list multiple licenses and research-use restrictions, and the corpus/derived-weight redistribution basis is not sufficiently explicit. The weights therefore cannot be assumed to be Apache-2.0 or MIT; trainers must audit rights for their own data, vocabulary, and derived weights.
+[v2.0.1-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental)
+is a **source-tool prerelease**, with no experimental GRU weights. The CE corpus contains
+92,510 AISHELL-1, 46,728 KdConv and 21,382 CrossWOZ rows. Candidate competition was
+synthesized; the source sentences were not wholly original, and D teacher labels were not used.
+The 5,483-token character map is reused byte-for-byte from v1 and is an ordered subset
+of the official MiniRBT vocabulary, not a copy of the mixed dictionary. KdConv/CrossWOZ
+declare Apache-2.0. OpenSLR33 lists Apache-2.0 but also says “free for academic use”;
+binding the historical converted transcript intake to a specific source archive also remains
+unverified. GRU uploads are deferred pending those checks, without asserting that training
+or weight distribution is prohibited. Review raw data, character selection and weights
+separately; see the [distribution audit](lm/DISTRIBUTION_AUDIT.md). The asset contains
+Apache/LGPL source, original examples, documentation and aggregate metrics, excluding
+corpora, historical vocabulary, Qwen, raw logs and failed D artifacts.
+
+GRU256 round 3 p95 was 12.373 ms; GRU192 passed 12 ms in all three rounds. None reached an independent pooled p95 of 8 ms.

@@ -1,88 +1,119 @@
-# Character GRU training guide
+# Character GRU training and inference
 
-This guide is for developers who want to retrain the on-device Chinese IME candidate reranker with data they are authorized to use. The entry point is [`training/pipeline.py`](training/pipeline.py). It reads only explicitly supplied paths and never discovers sibling repositories, model caches, user directories, or device data.
+[中文](TRAINING_GUIDE.md) · [CLI source](training/pipeline.py) · [Validation record](reports/SOURCE_VALIDATION_2027-01-01.md) · [Experiment and limitations](reports/GRU_V2_REPORT_2027-01-01.md)
 
-## What the model does
+Use your own authorized corpus to train a three-layer GRU192, GRU256 or GRU320. It scores existing IME candidates with `sum log P(candidate | BOS + context)`, without EOS or length normalization. It is not a chat model, pinyin candidate generator, `.gram`, APK, or a file directly importable into Rime. Retain the original candidate set and `.gram`; production protection and hard timeouts require separate integration.
 
-The model is a three-layer character-level causal GRU. It scores the candidate set already produced by an IME with `log P(candidate | context)` so the caller can optionally rerank it. It is not a chat model, generator, `.gram` compiler, or APK, and it cannot produce pinyin candidates on its own. Keep the original candidates and any existing `.gram`; trigger this scorer only for low-confidence cases with a hard timeout. Standalone scorer latency is not end-to-end IME latency.
+## Install and run the CPU sample
 
-Supported widths are `192`, `256`, and `320`. `256` is the preferred balance from this experiment, `192` is the smaller speed comparison, and `320` is a reference baseline. Choose a width on train/tune only, then freeze it before evaluating test.
+Run from the repository root with Python 3.10+. Native Linux checks additionally require `readelf`, CMake 3.24+, and a C++17 compiler. The Python sample requires neither a GPU nor a sibling Android checkout, personal files, or model caches.
 
-## Dependencies and hardware
-
-```bash
+```sh
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt -r lm/training/requirements.txt
+.venv/bin/pip install -r lm/training/requirements.txt
+.venv/bin/python -m unittest lm.training.test_data -v
+.venv/bin/python -m lm.training.smoke --output runs/cpu-smoke
 ```
 
-The sample and short debug run work on CPU. Full training is intended for Linux, Python 3.10+, and PyTorch 2.1+; an RTX 5060-class GPU is suitable for the budget used in this repository. Export and verification require `onnx` and `onnxruntime`. Install a CUDA PyTorch build according to the official PyTorch instructions; do not encode a machine-specific CUDA path in a manifest.
+The original 24-row synthetic sample trains each width for three steps. It prepares splits and vocabulary, trains, evaluates tune/test, calibrates, exports FP32 and dynamic INT8, partitions graphs, and compares inference after copying/unpacking. `verify-int8.json` retains `passed:false` if its gate fails; workflow completion is not proof of model quality. Use new output directories; existing results are not overwritten.
 
-## Input format
+Tested dependencies: Python 3.12, PyTorch 2.11.0+cu128 (CPU execution here), NumPy 2.5.5, ONNX 1.24.0, ORT 1.32.0; see [`requirements-tested.txt`](training/requirements-tested.txt). Install the appropriate PyTorch build for your platform; CUDA is unnecessary for the sample. Full training benefits from a GPU; historical budget-matched experiments used an RTX 5060. Do not extrapolate training time or accuracy from this tiny sample.
 
-Input is UTF-8 JSONL (JSON arrays and `.json.gz` are also accepted):
+## Bring your own data
+
+UTF-8 JSONL, JSONL.GZ, or JSON arrays are accepted:
 
 ```json
-{"group_id":"speaker-12/dialogue-3","speaker":"speaker-12","dialogue_id":"dialogue-3","context":"今天的天气","target":"很好","candidates":["很好","好看","好喝"]}
+{"id":"example-001","namespace":"my-corpus","group_id":"speaker12-dialogue3","speaker":"speaker12","dialogue_id":"dialogue3","context":"今天的天气","target":"很好","candidates":["很好","好看","好喝"]}
 ```
 
-`speaker` and `dialogue_id` are audit fields. `group_id` must identify a complete speaker or dialogue so the same unit cannot leak across splits. `context` is preceding text, `target` is the gold candidate, and `candidates` is the complete candidate set. If candidates are omitted, the converter keeps only the target; training still works but candidate ranking cannot be evaluated. Do not include user input, chat exports, or data without redistribution permission.
+A stable `group_id` is mandatory. The converter joins records sharing a group, speaker, or dialogue within a namespace into connected components before splitting. Reconcile identities across corpora yourself; do not use namespaces to hide related speakers. Sources without speaker/dialogue metadata still need meaningful groups, not row numbers. IDs must be unique.
 
-## Prepare splits and vocabulary
+Supplied candidates must contain the gold target; the converter rejects gold injection. If candidates are omitted, only the target is used, which supports training but cannot meaningfully evaluate ranking. Preserve full contexts and candidate order. Obtain data and permission from the owners' official channels and record versions and hashes; the tool downloads nothing. Do not include user inputs, chat exports, or unauthorized data.
 
-Whole groups are assigned to train/tune/test by stable SHA-256. The default vocabulary is derived from the train split only and reserves `<pad> <unk> <bos>` as its first three entries. You may provide an audited `vocab.txt` instead.
-
-```bash
-python3 -m lm.training.pipeline prepare \
-  --input /path/to/approved.jsonl \
-  --output runs/example-data \
-  --test-percent 10 --tune-percent 10 \
-  --seed my-corpus-v1
+```sh
+python -m lm.training.pipeline prepare --input /path/to/approved.jsonl \
+  --output runs/data --test-percent 10 --tune-percent 10 --seed my-corpus-v1
 ```
 
-The command writes `train.jsonl`, `tune.jsonl`, `test.jsonl`, `vocab.txt`, and `manifest.json`. Check the source digest, partition counts, and vocabulary digest before training. Every row from one speaker/dialogue must use one `group_id`; if the source has no grouping, convert it first instead of treating every row as an independent group.
+Whole components are assigned by stable SHA256. In test/tune/train priority order, cross-split exact contexts, targets, candidates and shared eight-character substrings are removed, along with identical records. Empty partitions cause failure; do not move training data into test and call it blind. The manifest records rules, counts, removals and hashes. Vocabulary is derived from train only, reserving `<pad>`, `<unk>`, `<bos>`. Alternatively supply your own audited character vocabulary with `--vocab`. Checkpoints bind its full byte SHA256, rejecting same-size reordered vocabularies.
 
-## Train 192/256/320
+## Train, evaluate and calibrate
 
-The following is a low-cost CPU smoke run. For a full run, use the predeclared step budget and set `--device cuda` when a GPU is available. Give every width its own output directory.
-
-```bash
-python3 -m lm.training.pipeline train \
-  --data runs/example-data --output runs/gru256 \
-  --width 256 --steps 12000 --batch-size 64 \
-  --seed 20270101 --device cuda --threads 4
-
-python3 -m lm.training.pipeline train --data runs/example-data --output runs/gru192 \
-  --width 192 --steps 12000 --batch-size 64 --seed 20270101 --device cuda
-python3 -m lm.training.pipeline train --data runs/example-data --output runs/gru320 \
-  --width 320 --steps 12000 --batch-size 64 --seed 20270101 --device cuda
-```
-
-Training reads train only and selects `best.pt` by tune character cross-entropy. `training.json` records the seed, width, steps, parameter count, best step, and vocabulary binding. Keep seed, batch size, optimizer, dropout, character budget, and tune rule fixed when comparing widths.
-
-## Evaluate, calibrate, export
-
-Generate scores on tune and fit calibration there; freeze the calibration before the one final test evaluation. Never refit thresholds on test.
-
-```bash
-python3 -m lm.training.pipeline evaluate --data runs/example-data \
-  --checkpoint runs/gru256/best.pt --split tune --output runs/gru256/tune.scores.jsonl
-python3 -m lm.training.pipeline calibrate --scores runs/gru256/tune.scores.jsonl \
+```sh
+python -m lm.training.pipeline train --data runs/data --output runs/gru256 \
+  --width 256 --steps 12000 --batch-size 64 --seed 20270101 --device cuda \
+  --gru-dropout .1 --context-dropout .3 --lr .001 --weight-decay .01
+python -m lm.training.pipeline evaluate --data runs/data --checkpoint runs/gru256/best.pt \
+  --split tune --output runs/gru256/tune.jsonl
+python -m lm.training.pipeline calibrate --scores runs/gru256/tune.jsonl \
   --output runs/gru256/calibration.json
-python3 -m lm.training.pipeline evaluate --data runs/example-data \
-  --checkpoint runs/gru256/best.pt --split test --output runs/gru256/test.scores.jsonl
-python3 -m lm.training.pipeline export --data runs/example-data \
-  --checkpoint runs/gru256/best.pt --output runs/gru256-onnx
-python3 -m lm.training.pipeline verify --data runs/example-data \
-  --checkpoint runs/gru256/best.pt --onnx runs/gru256-onnx/model-int8.onnx \
-  --split tune --output runs/gru256-onnx/verify.json
+python -m lm.training.pipeline evaluate --data runs/data --checkpoint runs/gru256/best.pt \
+  --split test --output runs/gru256/test.jsonl
 ```
 
-The export directory contains FP32 `model-fp32.onnx`, dynamic per-channel QInt8 `model-int8.onnx`, and `export.json`. Verification reports maximum/mean per-candidate score differences and full-ranking agreement. If the quantized ranking gate fails, retain the FP32/INT8 comparison and the `.gram` guardrail; top1 agreement alone does not establish equivalence.
+Change width and output directory for 192 or 320. For a short CPU run use `--device cpu --steps 3 --batch-size 2 --eval-every 2 --threads 2`. Train reads train only and selects `best.pt` by tune character cross-entropy. The training record includes actual target characters, seed, parameters, settings, and hashes of code, vocabulary and data manifest. Freeze data, sampling, character budget and selection rules before comparing widths.
 
-## Runtime interface
+This portable reference recipe uses FP32. Historical full experiments used BF16 forward and a different frozen sample stream. Without the historical data/vocabulary, these commands do not reproduce the historical weights byte for byte. Do not label the phone measurements below as measurements of your newly trained sample.
 
-The ONNX graph is a single recurrent step: `ids` is `int64[batch]`, `state` is `float32[3,batch,width]`; outputs are `logp` `float32[batch,vocab]` and `next_state` with the same state shape. Advance through `<bos>` and context one character at a time, then sum the selected `logp` entries for each complete candidate. Keep candidate order, context, and timing boundaries identical to the baseline. Do not claim a speedup by caching an entire result set. Cross-key prefix reuse belongs in the caller and must invalidate on frontier or context changes.
+Calibration is descriptive neural-score normalization and a margin quantile. It checks the companion evaluation summary's tune provenance and score hash. It is not the historical `.gram` proxy scale/bias/τ10/flip8 gate or a validated production trigger. Develop on train/tune, freeze, then evaluate test once.
 
-## Data and licensing
+## Export and minimal inference
 
-The sample JSONL and `lm/training/` tools are covered by this repository's Apache-2.0 license. A trainer must separately confirm use and redistribution rights for every corpus, vocabulary source, and derived weight. The corpora and mixed `rime-lince` vocabulary used in the local experiment are not included, and this release does not have sufficient evidence to redistribute the resulting GRU weights. This release therefore contains reusable code, a sample, and documentation only; it excludes corpora, caches, Qwen weights, and experiment GRU weights.
+```sh
+python -m lm.training.pipeline export --data runs/data --checkpoint runs/gru256/best.pt \
+  --output runs/gru256-onnx
+python -m lm.training.pipeline verify --data runs/data --checkpoint runs/gru256/best.pt \
+  --onnx runs/gru256-onnx/model-int8.onnx --split tune --output runs/gru256-onnx/verify.json
+python -m lm.training.infer --bundle runs/gru256-onnx --context 今天天气 --candidates 很好 好看 好喝
+python -m lm.training.optimize --model runs/gru256-onnx/model-int8.onnx \
+  --output runs/gru256-onnx/graphs --width 256
+```
+
+Exports include FP32/actual dynamic per-channel QInt8 graphs, `vocab.txt` and `export.json` with sizes and hashes. The torch-free `infer` module requires only NumPy/ORT, verifies bundle integrity, and returns scores in input order plus ranking indices. It uses sequential batch1 scoring. Dynamic activation quantization depends on batching; batch1 does not establish equivalence with native frontier/trie scoring.
+
+ONNX step inputs are `ids:int64[batch]`, `state:float32[3,batch,width]`; outputs are `logp:float32[batch,vocab]` and `next_state`. Advance BOS and context, then sum each complete candidate's selected log probabilities. Default verification gates are maximum total-score difference ≤0.25 and full-order agreement ≥99.5%. Failure exits nonzero; `--no-fail` only records diagnostics and never changes `passed`. The real experiment's INT8 full-ranking gate failed, regardless of tiny-sample results.
+
+## Independent native Debug scorer and private ORT runtime
+
+Obtain compatible headers and libraries from official ONNX Runtime releases and headers from the official nlohmann/json project. All paths are explicit; no sibling checkout or ignored vendor tree is required by the source.
+
+```sh
+cmake -S lm/training/native -B lm/build/gru-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+  -DORT_HEADERS=/path/to/ort/include -DORT_LIBRARY=/path/to/libonnxruntime.so.VERSION \
+  -DJSON_INCLUDE=/path/to/json/include -DVOCAB_SIZE=YOUR_VOCAB_SIZE
+cmake --build lm/build/gru-debug -j2
+python -m lm.training.runtime --library /path/to/libonnxruntime.so.VERSION \
+  --headers /path/to/ort/include --binary lm/build/gru-debug/gru_256 \
+  --expected-version YOUR_ORT_VERSION --output lm/build/ort-private
+```
+
+The helper checks DT_NEEDED, actual SONAME, ELF architecture, runtime version and support for the build header's API before creating a private symlink inside an ignored workspace directory. It uses no sudo, shared installation changes, or global environment changes. Different release numbers are accepted only if the library actually provides the requested API: API21 and runtime1.32.0 were checked with `GetApi(21)` here. Existing runtime directories are not overwritten. `--run` can launch the checked binary with a subprocess-local library path; otherwise use a one-command assignment, never a global export.
+
+Native JSONL rows have `id`, `context_ids`, `candidate_ids` (an ordered list of token lists). Encode characters with the exported vocabulary, UNK=1. The runner adds BOS=2; do not include BOS in context_ids.
+
+```sh
+LD_LIBRARY_PATH="$PWD/lm/build/ort-private" lm/build/gru-debug/gru_256 \
+  --mode projected --graphs runs/gru256-onnx/graphs --threads 2 \
+  --input /path/to/native-input.jsonl --scores runs/native-scores.jsonl \
+  --seconds 60 --warmup 3 --cache 0
+python -m lm.training.native_check --binary lm/build/gru-debug/gru_256 \
+  --model runs/gru256-onnx/model-int8.onnx --graphs runs/gru256-onnx/graphs \
+  --input /path/to/native-input.jsonl --runtime lm/build/ort-private --output runs/native-check
+```
+
+`native_check` compares every score and full order against the original graph with cache disabled/enabled, requiring maximum difference strictly <1e-5 and identical full rankings. Pass all three optional dependency arguments to `smoke` to include native checks. These are independent host tools, not Android or end-to-end IME integration; phone builds require separate NDK/arm64 dependencies and a device protocol.
+
+## Source package and verification
+
+The [v2.0.1-experimental prerelease](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental) supplies an explicitly named `source-tools` asset, not a model bundle. Rebuild it from a Git clone:
+
+```sh
+python -m lm.training.package_source --ref v2.0.1-experimental --output dist/source-tools.zip
+```
+
+The packager reads only the selected Git commit's training source, documentation, original sample and aggregate metrics. It records the source commit, file hashes/sizes and SHA256SUMS, without scanning local corpora, weights or logs. Run `sha256sum -c SHA256SUMS` from the extracted root. The [validation record](reports/SOURCE_VALIDATION_2027-01-01.md) distinguishes the preserved native loader failure from the separately resumed checks; it does not claim one uninterrupted successful smoke.
+
+## License
+
+File SPDX headers distinguish Apache-2.0 additions from LGPL-2.1-or-later adaptations; see [NOTICE](NOTICE.md) and [distribution audit](DISTRIBUTION_AUDIT.md). The sample is original and redistributable. Historical training data, historical character map, GRU weights, Qwen resources and D artifacts are excluded. Audit rights for your own data, vocabulary and derivatives separately.

@@ -19,20 +19,40 @@ for the input format and replacement-corpus workflow.
 The GRU is a character-level scorer for the complete candidate set already made by
 the IME. It is not a chat model, generator, Rime `.gram`, APK, or pinyin candidate
 generator. Keep `qwen-zh-hans.gram` and trigger the model only in a narrow
-low-confidence path. On OnePlus 7 055fc563, standalone full-candidate-group merged
+low-confidence path. On OnePlus 7, standalone full-candidate-group merged
 p95 was 11.923/9.802/14.648 ms (256/192/320), with RSS deltas 28.48/26.61/31.41 MiB.
 The old test is a repeated diagnostic rather than a new blind test; full INT8 ranking
 agreement was 86.35%/88.65% (256/192), below the full-ranking gate. Speed alone does
-not justify production takeover. See the public summary at
+not justify production takeover. GRU256 round 3 was 12.373 ms, above 12 ms; GRU192 passed 12 ms in all three rounds. None reached a pooled p95 of 8 ms. See the public summary at
 [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md).
 
-GRU weights are withheld in this version. The corpora and mixed `rime-lince`
-vocabulary used in the experiment do not have sufficiently clear public
-redistribution grounds, so they cannot be assigned Apache-2.0 or MIT by assumption.
-The Release contains code, an original sample, documentation, and license notes only;
-it excludes corpora, Qwen weights, caches, raw logs, and failed D artifacts.
+[v2.0.1-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental)
+is a **source-tool prerelease**, with no experimental GRU weights. The CE corpus contains
+92,510 AISHELL-1, 46,728 KdConv and 21,382 CrossWOZ rows. Candidate competition was
+synthesized; the source sentences were not wholly original, and D teacher labels were not used.
+The 5,483-token character map is reused byte-for-byte from v1 and is an ordered subset
+of the official MiniRBT vocabulary, not a copy of the mixed dictionary. KdConv/CrossWOZ
+declare Apache-2.0. OpenSLR33 lists Apache-2.0 but also says “free for academic use”;
+binding the historical converted transcript intake to a specific source archive also remains
+unverified. GRU uploads are deferred pending those checks, without asserting that training
+or weight distribution is prohibited. Review raw data, character selection and weights
+separately; see the [distribution audit](lm/DISTRIBUTION_AUDIT.md). The asset contains
+Apache/LGPL source, original examples, documentation and aggregate metrics, excluding
+corpora, historical vocabulary, Qwen, raw logs and failed D artifacts.
 
-The v1.0.0 bundles are lightweight, **non-LLM**, on-device neural cross-encoder rerankers for Chinese IME candidate reranking (validated in `rime-lince-android`) and retain their upstream licenses; v2 adds reusable training tools and an experiment summary.
+Minimal original sample (no historical corpus or pretrained model required):
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r lm/training/requirements.txt
+.venv/bin/python -m lm.training.smoke --output runs/cpu-smoke
+```
+
+See the [training guide](lm/TRAINING_GUIDE_en.md) for exact commands/interfaces and the
+[source-validation record](lm/reports/SOURCE_VALIDATION_2027-01-01.md) for the private
+runtime fix and tested scope. This is a low-cost CPU sample, not a reproduction of historical weights.
+
+The following historical v1 section describes the unchanged stable cross-encoder bundles.
 
 - **No LLM on device**: tiny BERT-family cross-encoders distilled offline from `Qwen/Qwen2.5-1.5B` (Apache-2.0, teacher not distributed).
 - **Compact & downloadable**: `9.67 MB` (`minirbt-h256`, Apache-2.0) and `12.93 MB` (`bge-small-zh-v15`, MIT) zip bundles after single-character vocabulary pruning (`21,128 -> 5,483`) and dynamic INT8 quantization.

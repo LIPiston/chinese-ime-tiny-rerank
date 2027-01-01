@@ -26,29 +26,29 @@
 | --- | --- | --- |
 | `Qwen/Qwen2.5-1.5B` | **Apache-2.0** | 仅在桌面 GPU 离线运行，用于生成蒸馏软标签排序。本仓库及 Release 模型包均**不包含**任何教师模型权重或二进制文件。 |
 
-## 4. 训练数据集（不随包分发）
+## 4. 训练数据集（本次不分发）
 
-所有训练均严格仅使用训练集/开发集，零测试集/验证集/验收集泄漏：
+历史模型与 v2 使用的原句来自公开第三方语料；合成候选组不等于原句自产。本轮 GRU 的冻结 CE 行数为 AISHELL-1 **92,510**、KdConv **46,728**（film 24,219 + music 12,703 + travel 9,806）、CrossWOZ **21,382**，合计 **160,620**。这是行数，不是对话数。仅使用获准 train/dev 池，并按来源组划分去重；旧 test 的反复诊断不构成新盲测。
 
-| 数据集 | 使用的切分 | 许可 |
+| 官方来源 | 使用池 | 官方许可证据及范围 |
 | --- | --- | --- |
-| **AISHELL-1**（OpenSLR SLR33） | `dev` 子集（`sha256(speaker)%100 >= 20`，排除验收说话人） | **Apache-2.0** |
-| **KdConv**（`film` / `music` / `travel`） | `train.json` | **Apache-2.0** |
-| **CrossWOZ** | `train.json` | **Apache-2.0** |
+| [AISHELL-1 / OpenSLR33](https://www.openslr.org/33/) | 排除验收说话人后的 dev 转写 | License 栏列 Apache-2.0，下载含语音和转写；同页另写 “free for academic use”，须核清其含义及历史转换 intake 的来源绑定。 |
+| [KdConv](https://github.com/thu-coai/KdConv) | film/music/travel train | 官方仓库根 [Apache-2.0](https://github.com/thu-coai/KdConv/blob/master/LICENSE)，README 将 data 目录列为数据集。 |
+| [CrossWOZ](https://github.com/thu-coai/CrossWOZ) | train | 官方仓库根 [Apache-2.0](https://github.com/thu-coai/CrossWOZ/blob/master/LICENSE)，README 将 data/crosswoz 列为数据。 |
 
-## 5. 词表裁剪参考词典
+原数据再分发、训练使用和衍生权重公开是不同问题；不从某个原数据限制直接推出权重禁止分发。详细证据、哈希和待核实项见 [分发审计](lm/DISTRIBUTION_AUDIT.md)。
 
-- 使用 `rime/rime-lince` `cn_dicts/{base,ext}.dict.yaml` 确定词表裁剪时保留的单字 token（`21,128 -> 5,483`）。
-- 原始词典**未**打包进本仓库。
+## 5. 字符词表筛选
+
+历史导出器使用 base/ext 词典中的字符集合筛选上游 token，并保留特殊 token、ASCII 和标点；原始词典不打包。v2 实际直接复用 v1 `minirbt-h256-v1.zip` 内的5483项字符映射，SHA256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb`。它是官方 MiniRBT 词表的严格有序子集，包含单字符及5个特殊 token，不是混合词典全文。词典仅用于字符筛选不意味着所有词典条款必然传递给模型；详见审计的固定上游 revision 与筛选边界。公开新工具从自带 train 文本建词表，不分发历史映射。
 
 ## 6. 运行时与工具链依赖
 
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime)（MIT）— 用于 CPU / ARM64 端侧推理与真机测速（`bench/ort_mobile_bench.cpp`）。
 - [PyTorch](https://github.com/pytorch/pytorch)（BSD-style）与 [Hugging Face Transformers](https://github.com/huggingface/transformers)（Apache-2.0）— 用于离线训练与导出。
 
-## 7. v2 字符 GRU 工具和权重分发边界
+## 7. v2 工具与权重状态
 
-- `lm/training/` 中新增的训练、评测、校准、导出、验证源码、微型样例和文档属于本仓 Apache-2.0 范围。
-- 工具只依赖用户自行安装的 Python、NumPy、PyTorch、ONNX 和 ONNX Runtime；依赖本身不随仓库复制，许可证分别见其上游项目。
-- 本轮实验使用的 AISHELL-1、KdConv、CrossWOZ 语料和 `rime-lince` `base/ext` 混合词表不随仓库或 Release 分发。词表 Credits 列有 GPL/LGPL、MIT、CC BY、CC BY-SA、研究用途限制以及来源尚未完全恢复的项目，不能把混合词表或其派生 GRU 权重默认视为 Apache-2.0/MIT。
-- 因上述权利尚未逐项获得足够明确的公开再分发依据，`v2.0.0-experimental` 不包含 GRU192/256/320 权重、训练数据、Qwen 教师权重、缓存、原始日志或失败 D 产物。训练者必须自行审核自己的数据、词表和派生权重。
+`lm/training/` 的 SPDX 文件头区分新增 Apache-2.0 工具/样例与 LGPL-2.1-or-later 适配训练/图优化/原生工具；不能统称全部 Apache。完整对应表见 [lm/NOTICE](lm/NOTICE.md)，许可文本在 LICENSE 和 LICENSES/。依赖由用户自行安装，不复制进源码资产。
+
+v2.0.1-experimental 只发布源码工具。三款 GRU 是本地 CE 自训练，不含 MiniRBT/Qwen 权重，也未使用未通过验收的 D 标签。权重暂缓上传的具体原因是第4节的 AISHELL 许可措辞和历史 intake 来源绑定尚未核清，而非把混合词典 Credits 自动当作权重禁令。本次不发布原语料、历史词表、实验 GRU、Qwen、缓存或原始日志；旧 v1 附件及其历史声明不被重写。

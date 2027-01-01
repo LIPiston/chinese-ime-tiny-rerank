@@ -74,6 +74,16 @@
 
 [`lm/training/`](lm/training/) 可以用训练者自己获准的语料训练三层字符 GRU192、GRU256 或 GRU320，并导出动态 INT8 ONNX。GRU256 是本轮的平衡对照，GRU192 是轻量对照，GRU320 是参考基线。模型用途是对 IME 已生成的完整候选集计算字符序列分数；它不是聊天模型、生成式输入法、可直接导入 Rime 的 `.gram` 或 APK。建议保留现有 `qwen-zh-hans.gram`，只在低置信度时补充重排。
 
-OnePlus 7 055fc563 独立 scorer 合并 p95（256/192/320）为 `11.923/9.802/14.648 ms`，RSS 增量为 `28.48/26.61/31.41 MiB`。冻结后的旧 test 只是重复诊断，不是新盲测；旧 test 改对/改错分别为 GRU256 `47/2`、GRU192 `36/1`、GRU320 `39/1`。INT8 完整排序一致率为 GRU256 `86.35%`、GRU192 `88.65%`，未达到完整排序门，因此速度结果不能单独支持生产推荐。模拟逐键缓存回放与独立冷启动整组 scorer 分开报告，回放不是真实拼音解码链；端到端输入法 action、正常生产输入和保护输入未验收。详见 [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md) 和 [`lm/TRAINING_GUIDE.md`](lm/TRAINING_GUIDE.md)。
+OnePlus 7 独立 scorer 合并 p95（256/192/320）为 `11.923/9.802/14.648 ms`，RSS 增量为 `28.48/26.61/31.41 MiB`。冻结后的旧 test 只是重复诊断，不是新盲测；旧 test 改对/改错分别为 GRU256 `47/2`、GRU192 `36/1`、GRU320 `39/1`。INT8 完整排序一致率为 GRU256 `86.35%`、GRU192 `88.65%`，未达到完整排序门，因此速度结果不能单独支持生产推荐。模拟逐键缓存回放与独立冷启动整组 scorer 分开报告，回放不是真实拼音解码链；端到端输入法 action、正常生产输入和保护输入未验收。详见 [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md) 和 [`lm/TRAINING_GUIDE.md`](lm/TRAINING_GUIDE.md)。
 
-本 Release 不包含 v2 GRU 权重。实验词表来自 `rime-lince` 混合来源，Credits 仍包含多种许可和研究用途限制，训练语料与衍生权重缺少足够明确的公开再分发依据；因此不能把它们默认标为 Apache-2.0 或 MIT。训练者须自行审核数据、词表和派生权重的许可。
+本次 [v2.0.1-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental)
+发布的是**源码工具包**，不含本轮 GRU 权重。正式 CE 训练句来自 AISHELL-1 92,510 条、
+KdConv 46,728 条、CrossWOZ 21,382 条；自产的是候选竞争组，不是全部原句，D 教师标签未消费。
+5483 项字符映射直接复用 v1 包，是官方 MiniRBT 词表的有序子集，不是整个混合词典。
+KdConv/CrossWOZ 官方仓库明示 Apache-2.0；AISHELL 页面同时列 Apache-2.0 和
+“free for academic use”，历史转写 intake 与原始归档的绑定证据也待补全，因此暂缓权重上传，
+并非认定训练或衍生权重被禁止。原数据、字符筛选和权重分发分别审核，详见
+[`分发审计`](lm/DISTRIBUTION_AUDIT.md)。公开包仅含混合 Apache/LGPL 许可源码、原创样例、
+文档和汇总指标，不含语料、历史词表、Qwen、原始日志或失败 D 产物。
+
+256 第三轮 p95 为 12.373 ms，192 三轮均低于 12 ms，三款独立合并 p95 均未达到 8 ms。

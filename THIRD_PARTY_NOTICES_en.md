@@ -26,29 +26,29 @@ Each release `.zip` archive also includes its own `NOTICE.md`.
 | --- | --- | --- |
 | `Qwen/Qwen2.5-1.5B` | **Apache-2.0** | Used strictly offline on desktop GPU to generate soft-label rankings for distillation. No teacher weights or binaries are included in this repository or its release bundles. |
 
-## 4. Training Datasets (Not Distributed)
+## 4. Training datasets (not included in this asset)
 
-All training used strictly train/dev splits with zero acceptance/test/val leakage:
+Source sentences come from public third-party corpora; synthesized competition groups do not make the source text original. The frozen GRU CE file has **92,510 AISHELL-1**, **46,728 KdConv** (film 24,219 + music 12,703 + travel 9,806), and **21,382 CrossWOZ** rows: **160,620** total, not dialogue counts. Only authorized train/dev pools were used with group-disjoint splits/deduplication; repeated old-test diagnostics are not a new blind test.
 
-| Dataset | Split Used | License |
+| Official source | Pool | Stated license and coverage |
 | --- | --- | --- |
-| **AISHELL-1** (OpenSLR SLR33) | `dev` subset (`sha256(speaker)%100 >= 20`, excluding acceptance speakers) | **Apache-2.0** |
-| **KdConv** (`film`, `music`, `travel`) | `train.json` | **Apache-2.0** |
-| **CrossWOZ** | `train.json` | **Apache-2.0** |
+| [AISHELL-1 / OpenSLR33](https://www.openslr.org/33/) | dev transcripts excluding acceptance speakers | License field: Apache-2.0; download includes speech/transcripts. The same page also says “free for academic use”; its meaning and the historical converted intake/source binding remain to be verified. |
+| [KdConv](https://github.com/thu-coai/KdConv) | film/music/travel train | Root [Apache-2.0](https://github.com/thu-coai/KdConv/blob/master/LICENSE); README identifies data as the dataset. |
+| [CrossWOZ](https://github.com/thu-coai/CrossWOZ) | train | Root [Apache-2.0](https://github.com/thu-coai/CrossWOZ/blob/master/LICENSE); README identifies data/crosswoz as the data. |
 
-## 5. Dictionary Used for Vocabulary Pruning
+Raw-data redistribution, training use and publication of derived weights are separate questions. An original-data restriction does not by itself establish a prohibition on trained weights. See the [distribution audit](lm/DISTRIBUTION_AUDIT.md) for evidence, hashes and outstanding checks.
 
-- `rime/rime-lince` `cn_dicts/{base,ext}.dict.yaml` was used to determine single-character tokens retained during vocabulary pruning (`21,128 -> 5,483`).
-- Raw dictionaries are **not** bundled inside this repository.
+## 5. Character-vocabulary selection
+
+The historical exporter filters upstream tokens using characters in base/ext dictionaries, retaining specials, ASCII and punctuation; raw dictionaries are not packaged. v2 directly reuses the v1 minirbt-h256 bundle map: 5,483 entries, SHA256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb`. It is a strictly ordered subset of the official MiniRBT vocabulary: single characters plus five specials, not the mixed dictionary itself. Character-assisted filtering does not automatically carry every dictionary term into weights. The audit records a fixed upstream revision and verification limits. Public tools build a fresh train-only vocabulary from the trainer's own text; the historical map is excluded.
 
 ## 6. Runtime / Tooling Dependencies
 
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) — used for CPU / ARM64 mobile inference and benchmarking (`bench/ort_mobile_bench.cpp`).
 - [PyTorch](https://github.com/pytorch/pytorch) (BSD-style) & [Hugging Face Transformers](https://github.com/huggingface/transformers) (Apache-2.0) — used offline for training and export.
 
-## 7. v2 character-GRU tools and weight-distribution boundary
+## 7. v2 tools and weight status
 
-- New source, micro sample, and documentation under `lm/training/` are covered by this repository's Apache-2.0 license.
-- The tools use user-installed Python, NumPy, PyTorch, ONNX, and ONNX Runtime; those dependencies are not copied into the repository and retain their upstream licenses.
-- The AISHELL-1, KdConv, and CrossWOZ corpora and the mixed `rime-lince` `base/ext` vocabulary used by the local experiment are not distributed in the repository or Release. The vocabulary Credits list GPL/LGPL, MIT, CC BY, CC BY-SA, research-use restrictions, and sources that have not been fully recovered, so the mixed vocabulary and derived GRU weights cannot be assumed to be Apache-2.0/MIT.
-- Because the public redistribution basis has not been established for every input and derivative, `v2.0.0-experimental` contains no GRU192/256/320 weights, training data, Qwen teacher weights, caches, raw logs, or failed D artifacts. Trainers must audit rights for their own data, vocabulary, and derived weights.
+SPDX headers under `lm/training/` distinguish Apache-2.0 additions/examples from LGPL-2.1-or-later adapted training, optimization and native tools. Do not label everything Apache. See [lm/NOTICE](lm/NOTICE.md); full texts are in LICENSE and LICENSES/. Dependencies are installed by the user, not bundled with source.
+
+v2.0.1-experimental ships source tools only. All three GRUs are locally CE-trained, include no MiniRBT/Qwen weights and consume no rejected D labels. Uploads are deferred specifically pending the AISHELL wording and historical intake/source binding in section 4, not because mixed dictionary Credits automatically prohibit weight distribution. The asset excludes corpora, historical vocabulary, experimental GRUs, Qwen, caches and raw logs; earlier v1 assets and historical notices remain unchanged.

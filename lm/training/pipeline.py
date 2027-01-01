@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LGPL-2.1-or-later
 """Portable training/evaluation/export CLI for the character-GRU reranker.
 
 Examples are documented in ``TRAINING_GUIDE.md``.  This module has no knowledge
@@ -13,6 +13,7 @@ import json
 import random
 import statistics
 import time
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +21,7 @@ import torch
 from torch.nn import functional as F
 
 from .data import build_parser as build_data_parser, read_json_records, write_jsonl
-from .model import CharGRU, ids, ranking, score_rows, topk_metrics, vocab_map
+from .model import CharGRU, Step, ids, ranking, score_rows, topk_metrics, vocab_map
 
 
 def sha(path: Path) -> str:
@@ -36,6 +37,10 @@ def load_vocab(data: Path) -> dict[str, int]:
         if (data / name).is_file():
             return vocab_map(data / name)
     raise FileNotFoundError(f"{data}: expected vocab.txt or vocab-pruned.txt")
+
+
+def vocab_file(data: Path) -> Path:
+    return data / ("vocab.txt" if (data / "vocab.txt").is_file() else "vocab-pruned.txt")
 
 
 def load_rows(data: Path, split: str) -> list[dict]:
@@ -72,17 +77,19 @@ def checkpoint(path: Path, model: CharGRU, vocab_path: Path, step: int, tune_ce:
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"state": model.state_dict(), "width": model.width, "layers": model.layers,
                 "vocab_size": model.vocab_size, "vocab_sha256": sha(vocab_path),
-                "step": step, "tune_ce": tune_ce}, path)
+                "dropout": model.dropout, "step": step, "tune_ce": tune_ce}, path)
 
 
-def load_model(path: Path, vocab: dict[str, int], device: torch.device) -> CharGRU:
+def load_model(path: Path, vocab: dict[str, int], device: torch.device, vocab_path: Path) -> CharGRU:
     saved = torch.load(path, map_location="cpu", weights_only=True)
     width = int(saved.get("width", 256))
     layers = int(saved.get("layers", 3))
     size = int(saved.get("vocab_size", len(vocab)))
     if size != len(vocab):
         raise ValueError(f"checkpoint vocab size {size} != supplied vocab size {len(vocab)}")
-    model = CharGRU(size, width, layers)
+    if saved.get("vocab_sha256") != sha(vocab_path):
+        raise ValueError("checkpoint vocabulary SHA256 missing or mismatched; token order must be identical")
+    model = CharGRU(size, width, layers, float(saved.get("dropout", .1)))
     model.load_state_dict(saved["state"])
     return model.to(device).eval()
 
@@ -102,14 +109,17 @@ def train(args: argparse.Namespace) -> None:
         rows = rows[: args.max_rows]
     if not rows or not tune:
         raise ValueError("train and tune splits must both be non-empty")
-    model = CharGRU(len(vocab), args.width, 3).to(device)
+    if args.steps < 1 or args.batch_size < 1 or args.eval_every < 1:
+        raise ValueError("steps, batch-size and eval-every must be positive")
+    model = CharGRU(len(vocab), args.width, 3, args.gru_dropout).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     rng = random.Random(args.seed)
-    best = float("inf"); best_step = 0; started = time.monotonic(); history = []
+    best = float("inf"); best_step = 0; started = time.monotonic(); history = []; chars_seen = 0
     for step in range(1, args.steps + 1):
         model.train(); opt.zero_grad(set_to_none=True)
         batch = [rows[rng.randrange(len(rows))] for _ in range(args.batch_size)]
         inp, target, mask = make_batch(batch, vocab, device, args.context_dropout, rng)
+        chars_seen += int(mask.sum())
         logits = model(inp)
         loss_each = F.cross_entropy(logits.reshape(-1, logits.shape[-1]).float(), target.reshape(-1), reduction="none").reshape_as(mask)
         loss = (loss_each * mask).sum() / mask.sum().clamp_min(1)
@@ -132,6 +142,13 @@ def train(args: argparse.Namespace) -> None:
     result = {"width": args.width, "layers": 3, "seed": args.seed, "steps": args.steps,
               "best_step": best_step, "best_tune_ce": best, "seconds": time.monotonic() - started,
               "parameters": sum(p.numel() for p in model.parameters()), "vocab_size": len(vocab),
+              "target_characters_seen": chars_seen, "gru_dropout": args.gru_dropout,
+              "context_dropout": args.context_dropout, "lr": args.lr, "weight_decay": args.weight_decay,
+              "batch_size": args.batch_size, "eval_every": args.eval_every,
+              "precision": "FP32 (portable example; historical experiments used BF16 forward)",
+              "torch": torch.__version__, "vocab_sha256": sha(vocab_path),
+              "data_manifest_sha256": sha(data / "manifest.json"),
+              "code_sha256": {p.name: sha(p) for p in Path(__file__).parent.glob("*.py")},
               "checkpoint": "best.pt", "checkpoint_sha256": sha(out / "best.pt"), "history": history}
     (out / "training.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
 
@@ -140,12 +157,15 @@ def evaluate(args: argparse.Namespace) -> None:
     data = Path(args.data); out = Path(args.output)
     if out.exists() and not args.allow_existing:
         raise FileExistsError(f"refusing to overwrite {out}")
+    torch.set_num_threads(args.threads)
     device = torch.device(args.device); vocab = load_vocab(data)
     rows = load_rows(data, args.split)
-    model = load_model(Path(args.checkpoint), vocab, device)
+    if not rows: raise ValueError("empty evaluation split")
+    model = load_model(Path(args.checkpoint), vocab, device, vocab_file(data))
     scored = score_rows(model, rows, vocab, device)
     out.parent.mkdir(parents=True, exist_ok=True); write_jsonl(out, scored)
     result = {"checkpoint_sha256": sha(Path(args.checkpoint)), "split": args.split,
+              "scores_sha256": sha(out), "vocab_sha256": sha(vocab_file(data)),
               "groups": len(rows), "candidates": sum(len(x["scores"]) for x in scored),
               "metrics": topk_metrics(rows, scored)}
     summary = out.with_suffix(out.suffix + ".summary.json")
@@ -154,6 +174,13 @@ def evaluate(args: argparse.Namespace) -> None:
 
 
 def calibrate(args: argparse.Namespace) -> None:
+    score_path = Path(args.scores)
+    summary_path = score_path.with_suffix(score_path.suffix + ".summary.json")
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    if summary.get("split") != "tune" or summary.get("scores_sha256") != sha(score_path):
+        raise ValueError("calibration requires unmodified tune scores with a matching evaluation summary")
+    if Path(args.output).exists(): raise FileExistsError(args.output)
+    if not 0 <= args.quantile <= 1: raise ValueError("quantile must be in [0,1]")
     rows = read_json_records(Path(args.scores))
     if not rows: raise ValueError("empty score file")
     margins = []
@@ -166,8 +193,11 @@ def calibrate(args: argparse.Namespace) -> None:
     center = statistics.mean(values)
     threshold = float(np.quantile(np.asarray(margins), args.quantile))
     result = {"fit_split": "tune", "groups": len(rows), "score_center": center, "score_scale": scale,
+              "scores_sha256": sha(score_path), "checkpoint_sha256": summary["checkpoint_sha256"],
               "trigger_margin": threshold, "quantile": args.quantile,
               "policy": "fit on tune only; retain original candidate order on ties"}
+    result["scope"] = "descriptive neural-score normalization; not the historical gram gate or a fitted correction policy"
+    Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result))
 
@@ -179,26 +209,12 @@ def export(args: argparse.Namespace) -> None:
         from onnxruntime.quantization import QuantType, quantize_dynamic
     except ImportError as e:
         raise SystemExit("export requires onnx and onnxruntime; install requirements.txt") from e
-    from .model import CharGRU
-    data = Path(args.data); out = Path(args.output); out.mkdir(parents=True, exist_ok=True)
-    vocab = load_vocab(data); saved = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-    model = CharGRU(len(vocab), int(saved["width"]), int(saved.get("layers", 3))).eval(); model.load_state_dict(saved["state"])
-    class Step(torch.nn.Module):
-        def __init__(self, source):
-            super().__init__(); self.embedding = source.embedding; self.head = source.head
-            self.ih = torch.nn.ModuleList(); self.hh = torch.nn.ModuleList()
-            for i in range(source.layers):
-                a = torch.nn.Linear(source.width, 3 * source.width); b = torch.nn.Linear(source.width, 3 * source.width)
-                a.weight.data.copy_(getattr(source.gru, f"weight_ih_l{i}")); a.bias.data.copy_(getattr(source.gru, f"bias_ih_l{i}"))
-                b.weight.data.copy_(getattr(source.gru, f"weight_hh_l{i}")); b.bias.data.copy_(getattr(source.gru, f"bias_hh_l{i}"))
-                self.ih.append(a); self.hh.append(b)
-        def forward(self, token, state):
-            x = self.embedding(token); states = []
-            for i, (a, b) in enumerate(zip(self.ih, self.hh)):
-                ir, iz, inn = a(x).chunk(3, -1); hr, hz, hn = b(state[i]).chunk(3, -1)
-                r, z = torch.sigmoid(ir + hr), torch.sigmoid(iz + hz); n = torch.tanh(inn + r * hn)
-                x = (1 - z) * n + z * state[i]; states.append(x)
-            return F.log_softmax(self.head(x), -1), torch.stack(states)
+    torch.set_num_threads(2)
+    data = Path(args.data); out = Path(args.output)
+    if out.exists(): raise FileExistsError(f"refusing to overwrite export directory: {out}")
+    vocab = load_vocab(data)
+    model = load_model(Path(args.checkpoint), vocab, torch.device("cpu"), vocab_file(data))
+    out.mkdir(parents=True)
     step = Step(model).eval(); width = model.width
     fp = out / "model-fp32.onnx"; q = out / "model-int8.onnx"
     torch.onnx.export(step, (torch.tensor([2], dtype=torch.long), torch.zeros(3, 1, width)), str(fp),
@@ -208,10 +224,16 @@ def export(args: argparse.Namespace) -> None:
     quantize_dynamic(str(fp), str(q), weight_type=QuantType.QInt8, per_channel=True,
                      op_types_to_quantize=["MatMul", "Gemm", "Gather"])
     onnx.checker.check_model(onnx.load(q))
+    quantized = onnx.load(q)
+    if not any(n.op_type in ("MatMulInteger", "DynamicQuantizeLinear") for n in quantized.graph.node):
+        raise ValueError("export contains no actual dynamic integer operators")
+    shutil.copyfile(vocab_file(data), out / "vocab.txt")
     result = {"format": "one-token recurrent GRU step", "width": width, "layers": model.layers,
               "checkpoint_sha256": sha(Path(args.checkpoint)), "onnxruntime": ort.__version__,
               "quantization": "ORT dynamic per-channel QInt8 MatMul/Gemm/Gather",
-              "files": {p.name: {"bytes": p.stat().st_size, "sha256": sha(p)} for p in (fp, q)}}
+              "vocab_size": len(vocab), "vocab_sha256": sha(out / "vocab.txt"),
+              "scoring": "sum natural log P(candidate|BOS+context); no EOS or length normalization; sequential batch1",
+              "files": {p.name: {"bytes": p.stat().st_size, "sha256": sha(p)} for p in (fp, q, out / "vocab.txt")}}
     (out / "export.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result))
 
@@ -222,7 +244,10 @@ def verify(args: argparse.Namespace) -> None:
     except ImportError as e:
         raise SystemExit("verify requires onnxruntime; install requirements.txt") from e
     data = Path(args.data); vocab = load_vocab(data); rows = load_rows(data, args.split)[: args.limit]
-    model = load_model(Path(args.checkpoint), vocab, torch.device("cpu"))
+    if args.limit < 1 or not rows: raise ValueError("verification needs nonempty rows and a positive limit")
+    if Path(args.output).exists(): raise FileExistsError(args.output)
+    torch.set_num_threads(args.threads)
+    model = load_model(Path(args.checkpoint), vocab, torch.device("cpu"), vocab_file(data))
     ref = score_rows(model, rows, vocab, torch.device("cpu"))
     opts = ort.SessionOptions(); opts.intra_op_num_threads = args.threads; opts.inter_op_num_threads = 1
     sess = ort.InferenceSession(str(args.onnx), sess_options=opts, providers=["CPUExecutionProvider"])
@@ -240,14 +265,17 @@ def verify(args: argparse.Namespace) -> None:
             values.append(value)
         all_scores.append(values)
     diffs = [abs(a - b) for x, y in zip(ref, all_scores) for a, b in zip(x["scores"], y)]
+    if not diffs or not np.isfinite(diffs).all(): raise ValueError("empty or nonfinite verification scores")
     same = sum(ranking(x["scores"]) == ranking(y) for x, y in zip(ref, all_scores))
     max_diff = max(diffs, default=0.0); agreement = same / len(rows) if rows else 1.0
     result = {"groups": len(rows), "max_abs_score_diff": max_diff,
+              "scope": "sequential batch1 ONNX vs full PyTorch; not dynamic-quantized frontier/trie or phone validation",
               "mean_abs_score_diff": float(np.mean(diffs)) if diffs else 0.0,
               "ranking_agreement": agreement,
               "passed": bool(max_diff <= args.max_abs_diff and agreement >= args.min_ranking),
               "gates": {"max_abs_score_diff": args.max_abs_diff, "min_ranking_agreement": args.min_ranking},
               "checkpoint_sha256": sha(Path(args.checkpoint)), "onnx_sha256": sha(Path(args.onnx))}
+    Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result))
     if not result["passed"] and not args.no_fail:
@@ -259,9 +287,9 @@ def main() -> None:
     build_data_parser(sub)
     p = sub.add_parser("train", help="train a 3-layer character GRU")
     p.add_argument("--data", required=True); p.add_argument("--output", required=True); p.add_argument("--width", type=int, choices=[192, 256, 320], default=256)
-    p.add_argument("--steps", type=int, default=12000); p.add_argument("--batch-size", type=int, default=64); p.add_argument("--lr", type=float, default=1e-3); p.add_argument("--weight-decay", type=float, default=.01); p.add_argument("--context-dropout", type=float, default=.3); p.add_argument("--eval-every", type=int, default=100); p.add_argument("--seed", type=int, default=20270101); p.add_argument("--threads", type=int, default=4); p.add_argument("--device", default="cpu"); p.add_argument("--max-rows", type=int); p.add_argument("--allow-existing", action="store_true"); p.set_defaults(func=train)
+    p.add_argument("--steps", type=int, default=12000); p.add_argument("--batch-size", type=int, default=64); p.add_argument("--lr", type=float, default=1e-3); p.add_argument("--weight-decay", type=float, default=.01); p.add_argument("--context-dropout", type=float, default=.3); p.add_argument("--eval-every", type=int, default=100); p.add_argument("--seed", type=int, default=20270101); p.add_argument("--threads", type=int, default=4); p.add_argument("--device", default="cpu"); p.add_argument("--max-rows", type=int); p.add_argument("--allow-existing", action="store_true"); p.add_argument("--gru-dropout", type=float, default=.1); p.set_defaults(func=train)
     p = sub.add_parser("evaluate", help="score frozen candidates and report top-1/3/8")
-    p.add_argument("--data", required=True); p.add_argument("--checkpoint", required=True); p.add_argument("--split", choices=["train", "tune", "test"], default="test"); p.add_argument("--output", required=True); p.add_argument("--device", default="cpu"); p.add_argument("--allow-existing", action="store_true"); p.set_defaults(func=evaluate)
+    p.add_argument("--data", required=True); p.add_argument("--checkpoint", required=True); p.add_argument("--split", choices=["train", "tune", "test"], default="test"); p.add_argument("--output", required=True); p.add_argument("--device", default="cpu"); p.add_argument("--threads", type=int, default=2); p.add_argument("--allow-existing", action="store_true"); p.set_defaults(func=evaluate)
     p = sub.add_parser("calibrate", help="fit score normalization and trigger margin on tune scores")
     p.add_argument("--scores", required=True); p.add_argument("--output", required=True); p.add_argument("--quantile", type=float, default=.25); p.set_defaults(func=calibrate)
     p = sub.add_parser("export", help="export a checkpoint to FP32 and dynamic INT8 ONNX")

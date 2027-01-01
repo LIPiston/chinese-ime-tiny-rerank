@@ -1,5 +1,5 @@
 # CPU smoke and training/export dependencies. CUDA builds of torch are also supported.
-numpy>=1.24,<3
-torch>=2.1
-onnx>=1.15
-onnxruntime>=1.18
+numpy>=1.26,<3
+torch>=2.6,<3
+onnx>=1.18,<2
+onnxruntime>=1.21,<2

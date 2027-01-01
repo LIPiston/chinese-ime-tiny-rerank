@@ -26,4 +26,4 @@ python3 -m lm.training.pipeline verify --data runs/data --checkpoint runs/gru256
 
 字符 GRU 对输入法已经生成的候选逐候选计算序列分数，供低置信度窄缝重排使用。它不是聊天模型、生成式输入法、可直接导入 Rime 的 `.gram` 或 APK。接入时保留候选全集、上下文和现有 `.gram`，设置硬超时；独立 scorer 延迟不能当成端到端 IME 延迟。
 
-本轮 GRU192/256/320 权重没有公开发布：实验语料和混合词表的再分发依据尚未逐项核实。不要把本机 `artifacts/`、缓存、训练数据、Qwen 权重、原始日志或失败 D 结果加入 Git。
+本轮 GRU192/256/320 权重没有公开发布：AISHELL许可措辞及历史intake来源绑定尚待核清，见[分发审计](DISTRIBUTION_AUDIT.md)。不要把本机 `artifacts/`、缓存、训练数据、Qwen 权重、原始日志或失败 D 结果加入 Git。

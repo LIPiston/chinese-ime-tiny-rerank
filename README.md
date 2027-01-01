@@ -16,16 +16,34 @@ train/tune/test、词表生成/加载、GRU192/256/320 训练、top1/3/8 评测�
 
 GRU 是对输入法已有候选全集计算 `log P(candidate | context)` 的字符级 scorer，
 不是聊天模型、生成式输入法、可直接导入 Rime 的 `.gram`、APK 或拼音候选生成器。
-推荐 GRU256 作为平衡对照，GRU192 为轻量对照，GRU320 为参考；必须保留现有
-`qwen-zh-hans.gram`，仅在低置信度窄缝按需补强。OnePlus 7 055fc563 上完整
+tune 选定 GRU256 作为研究平衡对照，GRU192 为轻量对照，GRU320 为参考；必须保留现有
+`qwen-zh-hans.gram`，仅在低置信度窄缝按需补强。OnePlus 7 上完整
 候选组独立 scorer 合并 p95 为 11.923/9.802/14.648 ms（256/192/320），RSS
 增量为 28.48/26.61/31.41 MiB。旧 test 是重复诊断而非新盲测；INT8 完整排序一致率
 为 86.35%/88.65%（256/192），未通过完整排序门，不能仅凭速度推荐生产接管。
-公开摘要见 [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md)。
+256 第三轮 p95 为 12.373 ms，未过 12 ms；192 三轮均过 12 ms，三款合并 p95 均未达 8 ms。
+分轮、冷状态、模拟回放及质量详见 [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md)。
 
-本版本不发布 GRU 权重。实验使用的语料和 `rime-lince` 混合词表没有足够清晰的
-公开再分发依据，不能擅自套 Apache-2.0 或 MIT；Release 只包含代码、原创样例、
-文档和许可说明，不含训练数据、Qwen 权重、缓存、原始日志或失败 D 产物。
+本次 [v2.0.1-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.0.1-experimental)
+发布的是**源码工具包**，不含本轮 GRU 权重。正式 CE 训练句来自 AISHELL-1 92,510 条、
+KdConv 46,728 条、CrossWOZ 21,382 条；自产的是候选竞争组，不是全部原句，D 教师标签未消费。
+5483 项字符映射直接复用 v1 包，是官方 MiniRBT 词表的有序子集，不是整个混合词典。
+KdConv/CrossWOZ 官方仓库明示 Apache-2.0；AISHELL 页面同时列 Apache-2.0 和
+“free for academic use”，历史转写 intake 与原始归档的绑定证据也待补全，因此暂缓权重上传，
+并非认定训练或衍生权重被禁止。原数据、字符筛选和权重分发分别审核，详见
+[`分发审计`](lm/DISTRIBUTION_AUDIT.md)。公开包仅含混合 Apache/LGPL 许可源码、原创样例、
+文档和汇总指标，不含语料、历史词表、Qwen、原始日志或失败 D 产物。
+
+最小原创样例（无需历史语料或预训练模型）：
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r lm/training/requirements.txt
+.venv/bin/python -m lm.training.smoke --output runs/cpu-smoke
+```
+
+完整命令和 ONNX 接口见[训练指南](lm/TRAINING_GUIDE.md)，私有运行时修复和实际验证范围见
+[源码验证记录](lm/reports/SOURCE_VALIDATION_2027-01-01.md)。此命令只做低成本 CPU 样例训练，不复现历史正式模型。
 
 旧版 v1.0.0 是轻量级、**非 LLM**、按上游许可分发的中文输入法端侧神经重排器（已在 `rime-lince-android` 中完成真机验证）；本次 v2 只新增可复用训练工具和实验摘要。
 

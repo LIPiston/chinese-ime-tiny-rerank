@@ -1,0 +1,6 @@
+# Observed clean-source CPU validation environment, Python 3.12.
+# Actual torch build was 2.11.0+cu128; CPU execution, not a CUDA requirement.
+numpy==2.5.5
+torch==2.11.0
+onnx==1.24.0
+onnxruntime==1.32.0
