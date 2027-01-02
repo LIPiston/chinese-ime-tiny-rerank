@@ -70,6 +70,74 @@ Additional trained candidates (`minirbt-h288`, `hfl/rbt3`, `uer/chinese_roberta_
 - Vocabulary is pruned to single characters covering `rime/rime-lince` dictionaries + ASCII + common Chinese punctuation; rare out-of-vocab characters map to `[UNK]=1`.
 - Benchmark accuracy reflects simplified Chinese speech/dialogue domains; domain-specific jargon or mixed-script slang may perform differently.
 
+## v2.2.0 `arm_general_u1_kl` (P1D-v4) character-GRU release
+
+[v2.2.0](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.2.0) (current Latest)
+publishes the frozen-selected `P1D-v4` `arm_general_u1_kl` GRU256 INT8 model. Full
+report: [`lm/reports/U1_V4_REPORT_2027-01-02.md`](lm/reports/U1_V4_REPORT_2027-01-02.md).
+
+### Variants and files
+
+| Model ID | Architecture | License | Quantization | Character map | Asset | Size | SHA-256 |
+| --- | --- | --- | --- | --- | --- | ---: | --- |
+| `arm_general_u1_kl` (`RLU1`, pure C++, zero ORT) | 3-layer character GRU, hidden 256, BOS=2 | **Apache-2.0** | projected INT8 frontier | `5,483` (5 special + 5,478 characters) | `u1-lm.bin` | `4,151,924` B | `4ca5ee2d8e2b9c6e5f09e3dce394b7dc05561edfa588a515795c557df6c71b9d` |
+| same | same | **Apache-2.0** | dynamic INT8 (ORT per-channel QInt8 MatMul/Gemm/Gather) | same | `arm_general_u1_kl-gru256-int8-onnx-v2.2.0.zip` | `7,242,461` B | `e22dde015ab912aec8dea0cfd2bfc4184ffb31b8bc977f39354895d98834265f` |
+
+- `u1-lm.bin.manifest.json` (`1,446` B, SHA-256 `82a4229c427d9c242cbaa88f514c0ab23b658951388cced878be0be9ba173b10`): `hidden=256`, `layers=3`, `vocab=5483`, `input_dim=768`, `embedding_zero_point=129`, `embedding_scale=0.03387279435992241`, `vocab_entries=5478`, `payload_checksum=0xfb6592b7a5ff6583`.
+- The ONNX bundle contains `step-int8.onnx` (`4,105,309` B, SHA-256 `71a10d7b09696feab4ea1d9514039bc4dd8451753faa83904f75ec0ea1dd812d`), four `graphs/` (`input-projection`, `core-projected`, `frontier-quant`, `batched-head-softmax`), `vocab-pruned.txt` (`21,808` B, SHA-256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb`), `export.json`, `LICENSE`, `NOTICE.md` and an inner `SHA256SUMS`. `export.json`: `width=256`, `cell_max_abs_error=7.62939453125e-06`, `source_checkpoint_sha256=354c886204238ff555e3da87a4a3056b55cf3256cc03b051200b827a4b4af883`, `torch 2.11.0+cu128`, `ort 1.32.0`, `initializer_copies_verified=31`; `step-fp32.onnx` (`16,002,063` B) is not shipped.
+- The outer `SHA256SUMS` (`278` B) covers the three assets above.
+
+### Intended use and integration
+
+- Scores character sequences (`log P(candidate | context)`) over the candidate set the IME **already produced**, for contextual disambiguation and low-confidence reinforcement; it is not a chat model, candidate generator, Rime `.gram` or APK; keep `qwen-zh-hans.gram`.
+- Place `u1-lm.bin` at the app-private path `files/scored-lm/u1-lm.bin` in `rime-lince-android`; it is **not bundled in the APK**. When the model is missing, a query exceeds the 20 ms budget, or UTF-8 is invalid, the whole batch atomically falls back to the legacy `.gram` totals. Debug enables experimental enhanced correction by default; Release keeps it off.
+- The pure-C++ runtime `scored-lm.cpp` (`-O3 -ffp-contract=off`, ARM64 `asimddp` dotprod path with NEON/scalar fallback) needs **no ONNX Runtime**; matching `rime-lince-android` commit `a5154ef13`.
+
+### Training data and provenance
+
+Warm-started from this project's own v2.1.0 self-trained GRU256 checkpoint; no MiniRBT/Qwen pretrained parameters and no rejected D labels were consumed.
+
+| Source | Role / rows | License | Provenance |
+| --- | --- | --- | --- |
+| `wikimedia/wikipedia` `20231101.zh` | general: train 10,000 + CE 9,760; tune 600; blind 500 sentences | CC-BY-SA-3.0 / GFDL | dataset sha `b04c8d1ceb2f5cd4588862100d08de323dccfbaa` |
+| `silver/lccc` (`lccc_base_valid.jsonl.gz`) | dialogue: train 2,400 + CE 7,840; tune 600; blind 500 sentences | MIT | revision `5bd582fa28cd7143f2f9c852e08e23089d677c44`; file sha256 `5cc27e7ac3447c5a31386178f82ff01cab56e27827445ef8d429809301491759` |
+| AISHELL-1 custom speaker pool | spoken: train 3,600 + CE 15,000 | Apache-2.0 | local licensed intake, 311 allowed speakers (`hash(group)%100>=20`); historical name `aishell_dev`, **not the official dev split** |
+| CrossWOZ `train` + KdConv `train` slice | dialogue: train 2,000 + CE extra 3,000 | Apache-2.0 / Apache-2.0 | both official repository root LICENSE files; slice excludes all prior eval/tune/blind hashes |
+| `Qwen/Qwen2.5-1.5B` (offline teacher) | KL targets on training data only | Apache-2.0 (not redistributed) | revision `8faed761d45a263340a0528343f099c05c9a4323`; 379,166 unique training `Sentence` strings / 1,508,720 tokens; tune/blind never scored |
+
+- Splits: train 18,000 sentences / 54,000 rows (general_written 10,000, spoken_aishell 3,600, dialogue 4,400); Stage A CE warmup 50,000 sentences; tune 1,200 sentences / 3,600 rows; blind `v4_blind_eval` 1,000 sentences / 3,000 rows (500 general + 500 dialogue), zero overlap with prior corpora and v4 tune/train, 0 student-OOV sentences.
+- Training: Stage A general CE 1500 steps, selected step 1000 (549.7 s); CE arm general CE + `0.3*KL(T=1.5)`, selected step 0; U1 arm adds U1 unified listwise CE (`beta=1.00, lambda_edit=2.0`), selected step 2500. After freezing, only `v4_tune` selected `arm_general_u1_kl` + `zero_broken` (`beta=0.1, lambda=0.5`).
+- The 5,483-entry `vocab-pruned.txt` is an ordered subset of the official MiniRBT vocabulary reused byte-for-byte from the v1 bundle; no corpora, chat logs, Qwen weights, raw logs or runtime libraries are shipped.
+
+### Evaluation
+
+New untouched blind set `v4_blind_eval` (1,000 sentences x 3 = 3,000 rows, single post-freeze pass):
+
+| Configuration | Precision | Tier | top1 | top3 | top8 | typo_top1 | clean fixed/broken/net | raw `Sentence` vs `.gram` (n=2,244) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
+| `.gram` baseline | — | — | 1505 (50.2%) | 1778 | 1882 | 883 | 0/0/+0 | — |
+| **`arm_general_u1_kl`** | INT8 | **zero_broken** | **1521 (50.7%)** | **1841** | **1995** | **893** | **6/0/+6** | **34.1% vs 44.6%** |
+| `arm_general_u1_kl` | INT8 | clean_safe_max | 1537 (51.2%) | 1852 | 1988 | 915 | 5/5/0 | 34.1% vs 44.6% |
+| `arm_general_u1_kl` | FP32 | zero_broken | 1523 (50.8%) | 1841 | 1994 | 895 | 6/0/+6 | 34.2% vs 44.6% |
+| `arm_general_u1_kl` | FP32 | clean_safe_max | 1538 (51.3%) | 1852 | 1990 | 916 | 5/5/0 | 34.2% vs 44.6% |
+| `v2_gru256` (v2.1.0) | INT8 | zero_broken | 1507 (50.2%) | 1842 | 2009 | 876 | 9/0/+9 | 24.1% vs 44.6% |
+| `Qwen2.5-1.5B` (reference) | — | zero_broken | 1543 (51.4%) | 1863 | 2054 | 915 | 6/0/+6 | 59.4% vs 44.6% |
+
+- Versus `.gram`: top1 `+16`, top3 `+63`, top8 `+113`; general `+5` (812->817, clean net +3 / 0 broken), dialogue `+11` (693->704, clean net +3 / 0 broken); clean rows: 6 fixed, 0 broken. `clean_safe_max` is top1 `+32` versus `.gram` (clean 5/5/0).
+- Old out-of-domain benchmarks (`zero_broken`, diagnostics only): `heldout-v7` 213->214, `short` 23->22, `multi` 21->22, post-unblinded `lattice` 125->124 (top8 156->162, +6); `T1/T2/T4` probes were not flipped.
+- Out-of-domain raw `Sentence` (U1 INT8 / `.gram`): heldout 51.1%/27.3% (n=88), short 85.7%/57.1% (14), multi 35.7%/60.7% (28), lattice 40.9%/65.5% (171).
+- INT8 agreement (frozen evaluation): raw LM top1 agreement `99.2%` (3523/3552), full-ranking agreement `76.8%`, max `0.495` / mean `0.0455` nats; menu top1 agreement `zero_broken` 3773/3778 (99.9%), `clean_safe_max` 3776/3778 (99.9%).
+- Android pure-C++ vs ORT eval rows (3,552 rows): max abs diff `0.0348797`, mean `0.000571`, p99 `0.00778`; 11 rank and 3 top-1 mismatches; 3,000 blind candidates replayed through U1 with C++ LM scores: `menu_bad=0`.
+- OnePlus 7 (GM1901, Android API 36, `arm64-v8a`, Debug APK): cold load `13.7 ms` (`load_us=13738`), RSS `455,172 -> 459,548 KB` (`+4,376 KB`, about `+4.3 MiB`); 56 queries `query_us` p50 `5.25 ms` / p95 `14.11 ms` / max `20.28 ms` (`infer_us` p50 `5.12 ms` / p95 `13.99 ms` / max `20.18 ms`); one 20 ms budget atomic fallback (query 15, `nodes=65`), `queries=56 applied=55 fallbacks=1 budget=1 invalid=0`, no crash/ANR observed. Host `ctest` 3/3; JVM unit tests 659/659; `tools/lince` 52 tests OK.
+
+### Limitations
+
+- Raw `Sentence` accuracy `34.1%` still trails `.gram` `44.6%` and `Qwen2.5-1.5B` `59.4%`; the blind gain comes from U1 listwise training and candidate routing, not a raw language-model win.
+- `v4_blind_eval` is the only clean generalization measurement in this round; heldout-v7 / short / multi / extras are old out-of-domain diagnostics and lattice is a post-unblinded control.
+- C++ and ORT cannot match bit-exactly at `DynamicQuantizeLinear` boundaries (0.01–0.035 nat); the 3,000-row blind menus agree, but raw ranking still differs on 11 rank rows and 3 top-1 rows.
+- Phone latency is a single-device Debug sample including one 20 ms budget fallback; no Release build, clean-install default, Direct Boot, four-ABI, external engine-slot or long-run stability verification. The `p2g_lm` session-option difference predates U1 and is not a U1 algorithm difference.
+- `u1-lm.bin` is an optional side-loaded experimental model (`files/scored-lm/u1-lm.bin`), not bundled in the `rime-lince-android` APK. Experimental release, without warranty. Full details: [`lm/reports/U1_V4_REPORT_2027-01-02.md`](lm/reports/U1_V4_REPORT_2027-01-02.md).
+
 ## v2 character-GRU boundary
 
 [`lm/training/`](lm/training/) can train three-layer character GRU192, GRU256, or GRU320 models from a trainer's own authorized corpus and export dynamic INT8 ONNX. GRU256 is the balance comparison from this run, GRU192 is the lightweight comparison, and GRU320 is the reference. The model scores the complete candidate set produced by an IME; it is not a chat model, generator, Rime `.gram`, or APK. Keep the existing `qwen-zh-hans.gram` and use the scorer only for low-confidence reinforcement.

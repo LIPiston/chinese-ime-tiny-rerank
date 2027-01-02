@@ -52,3 +52,20 @@
 `lm/training/` 的 SPDX 文件头区分新增 Apache-2.0 工具/样例与 LGPL-2.1-or-later 适配训练/图优化/原生工具；不能统称全部 Apache。完整对应表见 [lm/NOTICE](lm/NOTICE.md)，许可文本在 LICENSE 和 LICENSES/。依赖由用户自行安装，不复制进源码资产。
 
 v2.0.1-experimental 是保留不变的历史源码预发布；v2.1.0-experimental 独立提供真实 GRU192/256/320 INT8 成品及源码工具。三款从随机初始化做 CE 训练，不含 MiniRBT/Qwen 预训练权重，未消费失败 D 标签。AISHELL 发布方及转写/intake证据已解除来源与许可待核项，未留存原tgz仅是追溯局限，不是禁发依据。权利人明确为本次三款自有权重选择 Apache-2.0，各模型包单列完整文本，不能从语料许可推定。历史字符映射只随模型包分发并保留官方MiniRBT词表Apache-2.0归属；原生工具LGPL、新增适配器Apache各自保留。不上传语料、Qwen、缓存或原始日志，旧资产不覆盖。
+
+## 8. v2.2.0 `arm_general_u1_kl` 成品（`u1-lm.bin` 与 ONNX 包）
+
+v2.2.0 Release 提供 `u1-lm.bin`（`RLU1`，纯 C++ 推理，零 ONNX Runtime）、`u1-lm.bin.manifest.json`、`arm_general_u1_kl-gru256-int8-onnx-v2.2.0.zip` 与 `SHA256SUMS`。权重文件（`u1-lm.bin`、`step-int8.onnx`、`graphs/*.onnx`）由权利人明确选择 **Apache-2.0**，延续 2027-01-02 对 v2.1.0 三款自训练 GRU 权重的声明；该授权仅覆盖权重文件，不扩展到语料、字符映射、工具或依赖。ONNX 包内的 `LICENSE`、`NOTICE.md` 与内层 `SHA256SUMS` 单列完整文本与归属。模型从本项目 v2.1.0 自训练 GRU256 检查点热启动；不含任何 MiniRBT/Qwen 预训练参数，未消费失败 D 标签。
+
+本轮训练使用的来源（均不随包分发）：
+
+| 来源 | 使用池 | 许可 | 说明 |
+| --- | --- | --- | --- |
+| [wikimedia/wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia) config `20231101.zh` | train 10,000 + CE 9,760 + tune 600 + blind 500 句 | **CC-BY-SA-3.0 / GFDL**（Wikimedia） | dataset sha `b04c8d1ceb2f5cd4588862100d08de323dccfbaa`；仅用于本项目训练、调参与盲测，原文不随包分发。 |
+| [silver/lccc](https://huggingface.co/datasets/silver/lccc)（`lccc_base_valid.jsonl.gz`） | train 2,400 + CE 7,840 + tune 600 + blind 500 句 | **MIT** | 数据集卡标注 MIT；revision `5bd582fa28cd7143f2f9c852e08e23089d677c44`，文件 sha256 `5cc27e7ac3447c5a31386178f82ff01cab56e27827445ef8d429809301491759`。 |
+| [AISHELL-1 / OpenSLR33](https://www.openslr.org/33/) | 自定义说话人池：train 3,600 + CE 15,000 | **Apache-2.0** | 发布方、镜像元数据与原作者明示覆盖语音与转写；311 个允许说话人；`aishell_dev` 是自定义池历史名，**非官方 dev 划分**。 |
+| [CrossWOZ](https://github.com/thu-coai/CrossWOZ) | train 切片 | **Apache-2.0** | 官方仓库根 LICENSE；经 `frozen-v1/train_ce` 切片，已排除所有既有 eval/tune/blind 哈希。 |
+| [KdConv](https://github.com/thu-coai/KdConv) | train 切片 | **Apache-2.0**（上游仓库根 LICENSE，2027-01-02 复核） | v4 内部构建报告表格误记为 MIT；公开声明以上游 Apache-2.0 为准，与本仓库 `lm/DISTRIBUTION_AUDIT.md` 一致。 |
+| `Qwen/Qwen2.5-1.5B`（离线教师） | 仅训练数据的 KL 目标 | **Apache-2.0** | revision `8faed761d45a263340a0528343f099c05c9a4323`；379,166 条唯一训练 `Sentence` 串；tune/blind 未评分；**不随包分发**。 |
+
+字符映射沿用 v1 包的 5,483 项 `vocab-pruned.txt`（官方 MiniRBT 词表有序子集，SHA-256 `79996a129ce4a666c93003baaa6a90585f7fa6961987c5b40947d9dac3b955eb`，Apache-2.0 归属）；运行时依赖（如 ONNX Runtime，MIT）不随包分发。公开成品不含语料、聊天记录/对话、Qwen 权重、原始日志或运行库；`export.json` 仅含导出元数据与文件哈希（其中 `step-fp32.onnx` 不随包分发）。语料再分发、训练使用与自训练权重许可是不同问题；`v1.0.0` 与 `v2.1.0-experimental` 的标签、附件与说明保持不变。

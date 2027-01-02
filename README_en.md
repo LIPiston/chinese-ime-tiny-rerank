@@ -4,8 +4,44 @@
 
 This repository was renamed from `chinese-ime-tiny-rerank`; its GitHub URL is
 [LIPiston/lince-ime-models](https://github.com/LIPiston/lince-ime-models). The old
-`v1.0.0` stable bundles remain unchanged. The character-GRU training tools,
-experimental bundles and summary are described below.
+`v1.0.0` stable bundles remain unchanged. The latest release is `v2.2.0` with
+`arm_general_u1_kl` (see below); the character-GRU training tools, earlier
+experimental bundles and summary are described in the v2 section.
+
+## v2.2.0 release: U1 pure-C++ character GRU (`arm_general_u1_kl`)
+
+[v2.2.0](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.2.0) (current
+Latest) publishes the frozen-selected `P1D-v4` `arm_general_u1_kl` GRU256 INT8
+model. Full measurements and limits:
+[`lm/reports/U1_V4_REPORT_2027-01-02.md`](lm/reports/U1_V4_REPORT_2027-01-02.md).
+
+| Asset | Content | Size | SHA-256 |
+| --- | --- | ---: | --- |
+| `u1-lm.bin` | `RLU1` format, pure C++ inference, **no ONNX Runtime needed**; place at app-private `files/scored-lm/u1-lm.bin` in `rime-lince-android` (not bundled in the APK) | `4,151,924` B | `4ca5ee2d8e2b9c6e5f09e3dce394b7dc05561edfa588a515795c557df6c71b9d` |
+| `u1-lm.bin.manifest.json` | `RLU1` header and four-graph source hashes | `1,446` B | `82a4229c427d9c242cbaa88f514c0ab23b658951388cced878be0be9ba173b10` |
+| `arm_general_u1_kl-gru256-int8-onnx-v2.2.0.zip` | `step-int8.onnx`, four `graphs/`, `vocab-pruned.txt`, `export.json`, `LICENSE`, `NOTICE.md`, inner `SHA256SUMS` | `7,242,461` B | `e22dde015ab912aec8dea0cfd2bfc4184ffb31b8bc977f39354895d98834265f` |
+| `SHA256SUMS` | Checksums of the three assets above | `278` B | — |
+
+The model is a 3-layer character GRU256 (hidden 256, 5,483-entry character map,
+BOS=2) warm-started from this project's v2.1.0 self-trained GRU256. On the
+18,000-sentence / 54,000-row training set it used Stage A character CE + teacher
+KL + U1 listwise CE (`beta=1.00, lambda_edit=2.0`); after freezing, only `v4_tune`
+selected the `zero_broken` tier (`beta=0.1, lambda=0.5`).
+
+New untouched blind set `v4_blind_eval` (1,000 sentences x 3 = 3,000 rows, 500
+general + 500 dialogue, zero overlap with prior corpora, single post-freeze pass):
+
+| Configuration | top1 | top3 | top8 | typo_top1 | clean fixed/broken/net |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `.gram` baseline | `1505` (50.2%) | `1778` | `1882` | `883` | 0/0/+0 |
+| **`arm_general_u1_kl` INT8 `zero_broken` (beta=0.1, lambda=0.5)** | **`1521` (50.7%)** | **`1841`** | **`1995`** | **`893`** | **6/0/+6** |
+| `arm_general_u1_kl` INT8 `clean_safe_max` (beta=0.25, lambda=0.5) | `1537` (51.2%) | `1852` | `1988` | `915` | 5/5/0 |
+
+- Versus `.gram`: top1 `+16`, top3 `+63`, top8 `+113`; general `+5` (812->817), dialogue `+11` (693->704); clean rows: 6 fixed, 0 broken.
+- Old out-of-domain benchmarks (`zero_broken`, diagnostics only, not new blind): `heldout-v7` 213->214, `short` 23->22, `multi` 21->22, post-unblinded `lattice` 125->124 (top8 +6).
+- OnePlus 7 pure C++ (`scored-lm.cpp`, Debug, zero ORT): 13.7 ms cold load, RSS `+4,376 KB` (~`+4.3 MiB`), 56 queries p50 5.25 ms / p95 14.11 ms / max 20.28 ms (one 20 ms budget atomic fallback, `invalid=0`, no crash/ANR).
+- **Limits**: raw `Sentence` accuracy `34.1%` still trails `.gram` `44.6%` and `Qwen2.5-1.5B` `59.4%`; the blind gain comes from U1 listwise training and candidate routing. C++ vs ORT shows quantization-boundary differences (mean `0.00057` nats, max `0.0349`; 3,000/3,000 blind candidate menus agree). `T1/T2/T4` probes were not flipped. `u1-lm.bin` is an optional side-loaded experimental model, not bundled in the `rime-lince-android` APK.
+- **License and provenance**: self-trained weights Apache-2.0; corpora `wikimedia/wikipedia` `20231101.zh` (CC-BY-SA-3.0 / GFDL), `silver/lccc` (MIT), AISHELL-1 custom speaker pool (Apache-2.0, not the official dev split), CrossWOZ (Apache-2.0), KdConv (Apache-2.0 per upstream repository root LICENSE); offline teacher `Qwen/Qwen2.5-1.5B` (Apache-2.0, not redistributed); the character map is a 5,483-entry ordered subset of the official MiniRBT vocabulary; no corpora, chat logs, Qwen weights or runtime libraries are bundled. See [THIRD_PARTY_NOTICES_en.md](THIRD_PARTY_NOTICES_en.md).
 
 ## v2 tools and experimental bundles
 
@@ -26,7 +62,7 @@ agreement was 86.35%/88.65% (256/192), below the full-ranking gate. Speed alone 
 not justify production takeover. GRU256 round 3 was 12.373 ms, above 12 ms; GRU192 passed 12 ms in all three rounds. None reached a pooled p95 of 8 ms. See the public summary at
 [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md).
 
-[v2.1.0-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.1.0-experimental)
+The earlier [v2.1.0-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.1.0-experimental)
 supplies **three independent GRU256/192/320 INT8 ONNX experimental model bundles** plus reusable training tools.
 256 is the tune-selected research balance, 192 is lighter, and 320 is a reference. The full-ranking quantization gate still fails, so these are not production recommendations.
 The [model-bundle guide](lm/PRETRAINED_GUIDE_en.md) / [中文](lm/PRETRAINED_GUIDE.md) gives a working native Debug example, interfaces and private-runtime setup.
@@ -88,7 +124,7 @@ The following historical v1 section describes the unchanged stable cross-encoder
     └── test_neural_distill.py         # Unit tests
 ```
 
-> Release archives (`.zip`), `.onnx`, `.pt`, and raw corpora are excluded from Git via `.gitignore` and distributed as GitHub Release assets.
+> Release archives (`.zip`), `.onnx`, `.pt`, and raw corpora are excluded from Git via `.gitignore` and distributed as GitHub Release assets. The table above lists the unchanged `v1.0.0` stable cross-encoder bundles; the `v2.2.0` `u1-lm.bin` and `arm_general_u1_kl` ONNX bundle are in the v2.2.0 section above, and the `v2.1.0-experimental` GRU bundles are in the v2 section.
 
 ## Prebuilt Model Bundles
 

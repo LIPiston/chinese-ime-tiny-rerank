@@ -4,8 +4,40 @@
 
 本仓库由 `chinese-ime-tiny-rerank` 更名而来，GitHub 地址是
 [LIPiston/lince-ime-models](https://github.com/LIPiston/lince-ime-models)。旧版
-`v1.0.0` 稳定模型包保持原样；本轮新增的字符 GRU 训练工具、实验成品和摘要见下方
-“v2 实验工具”部分。
+`v1.0.0` 稳定模型包保持原样；最新成品是 `v2.2.0` 的 `arm_general_u1_kl`（见下节），
+字符 GRU 训练工具、早期实验成品和摘要见下方“v2 工具与实验成品”部分。
+
+## v2.2.0 发布：U1 纯 C++ 字符 GRU（`arm_general_u1_kl`）
+
+[v2.2.0](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.2.0)（当前 Latest）
+发布 `P1D-v4` 冻结选定的 `arm_general_u1_kl` GRU256 INT8 成品；完整实测与限制见
+[`lm/reports/U1_V4_REPORT_2027-01-02.md`](lm/reports/U1_V4_REPORT_2027-01-02.md)。
+
+| 附件 | 内容 | 体积 | SHA-256 |
+| --- | --- | ---: | --- |
+| `u1-lm.bin` | `RLU1` 格式，纯 C++ 推理，**不需要 ONNX Runtime**；放入 `rime-lince-android` 应用私有 `files/scored-lm/u1-lm.bin`（不随 APK 打包） | `4,151,924` B | `4ca5ee2d8e2b9c6e5f09e3dce394b7dc05561edfa588a515795c557df6c71b9d` |
+| `u1-lm.bin.manifest.json` | `RLU1` 头与四图来源哈希 | `1,446` B | `82a4229c427d9c242cbaa88f514c0ab23b658951388cced878be0be9ba173b10` |
+| `arm_general_u1_kl-gru256-int8-onnx-v2.2.0.zip` | `step-int8.onnx`、`graphs/` 四图、`vocab-pruned.txt`、`export.json`、`LICENSE`、`NOTICE.md`、内层 `SHA256SUMS` | `7,242,461` B | `e22dde015ab912aec8dea0cfd2bfc4184ffb31b8bc977f39354895d98834265f` |
+| `SHA256SUMS` | 以上 3 个附件的校验和 | `278` B | — |
+
+模型为 3 层字符 GRU256（hidden 256，5,483 项字符映射，BOS=2），从本项目 v2.1.0 自训练
+GRU256 热启动；18,000 句 / 54,000 行训练集上做 Stage A 字符 CE + 教师 KL + U1 列表级 CE
+（`β=1.00, λ_edit=2.0`），冻结后仅用 `v4_tune` 选择 `zero_broken`（`β=0.1, λ=0.5`）。
+
+新盲测 `v4_blind_eval`（1,000 句 × 3 = 3,000 行，500 通用 + 500 对话，与既有语料零重叠，
+冻结后单次评估）：
+
+| 配置 | top1 | top3 | top8 | typo_top1 | clean 修正/破坏/净 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `.gram` 基线 | `1505` (50.2%) | `1778` | `1882` | `883` | 0/0/+0 |
+| **`arm_general_u1_kl` INT8 `zero_broken`（β=0.1, λ=0.5）** | **`1521` (50.7%)** | **`1841`** | **`1995`** | **`893`** | **6/0/+6** |
+| `arm_general_u1_kl` INT8 `clean_safe_max`（β=0.25, λ=0.5） | `1537` (51.2%) | `1852` | `1988` | `915` | 5/5/0 |
+
+- 相对 `.gram`：top1 `+16`、top3 `+63`、top8 `+113`；通用 `+5`（812→817）、对话 `+11`（693→704）；clean 行修正 6、破坏 0。
+- 域外旧基准（`zero_broken`，仅诊断，非新盲测）：`heldout-v7` 213→214、`short` 23→22、`multi` 21→22、post-unblinded `lattice` 125→124（top8 +6）。
+- OnePlus 7 纯 C++（`scored-lm.cpp`，Debug，零 ORT）：冷加载 13.7 ms、RSS `+4,376 KB`（约 `+4.3 MiB`）、56 次查询 p50 5.25 ms / p95 14.11 ms / max 20.28 ms（1 次 20 ms 预算整批回退，`invalid=0`，无崩溃/ANR）。
+- **限制**：raw `Sentence` 准确率 `34.1%` 仍低于 `.gram` `44.6%` 与 `Qwen2.5-1.5B` `59.4%`，盲测收益来自 U1 列表级训练与候选路由；C++ 与 ORT 存在量化边界差异（mean `0.00057` nats、max `0.0349`，3,000/3,000 盲测候选菜单一致）；`T1/T2/T4` 探针未翻转；`u1-lm.bin` 是可选侧载实验模型，不打包进 `rime-lince-android` APK。
+- **许可与来源**：自训练权重 Apache-2.0；语料 `wikimedia/wikipedia` `20231101.zh`（CC-BY-SA-3.0 / GFDL）、`silver/lccc`（MIT）、AISHELL-1 自定义说话人池（Apache-2.0，非官方 dev）、CrossWOZ（Apache-2.0）、KdConv（Apache-2.0，上游仓库根 LICENSE）；离线教师 `Qwen/Qwen2.5-1.5B`（Apache-2.0，不随包分发）；字符映射为 5,483 项官方 MiniRBT 词表有序子集；成品不含语料、聊天记录、Qwen 权重或运行库。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## v2 工具与实验成品
 
@@ -24,7 +56,7 @@ tune 选定 GRU256 作为研究平衡对照，GRU192 为轻量对照，GRU320 �
 256 第三轮 p95 为 12.373 ms，未过 12 ms；192 三轮均过 12 ms，三款合并 p95 均未达 8 ms。
 分轮、冷状态、模拟回放及质量详见 [`lm/reports/GRU_V2_REPORT_2027-01-01.md`](lm/reports/GRU_V2_REPORT_2027-01-01.md)。
 
-本次 [v2.1.0-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.1.0-experimental)
+此前 [v2.1.0-experimental](https://github.com/LIPiston/lince-ime-models/releases/tag/v2.1.0-experimental)
 提供 **GRU256、GRU192、GRU320 三款独立 INT8 ONNX 实验成品包**，以及可复用训练工具。
 256 是 tune 选定的研究折中，192 较轻，320 供参考；完整排序量化门仍未通过，不作为生产推荐。
 [成品包用法](lm/PRETRAINED_GUIDE.md) / [English](lm/PRETRAINED_GUIDE_en.md) 给出原生 Debug 最小评分示例、接口和运行库准备步骤。
@@ -85,7 +117,7 @@ python3 -m venv .venv
     └── test_neural_distill.py         # 单元测试
 ```
 
-> 所有 `.zip`、`.onnx`、`.pt`、`.bin` 及原始语料均通过 `.gitignore` 排除，不在 Git 中提交；预编译模型包统一通过 **GitHub Releases** 分发。
+> 所有 `.zip`、`.onnx`、`.pt`、`.bin` 及原始语料均通过 `.gitignore` 排除，不在 Git 中提交；预编译模型包统一通过 **GitHub Releases** 分发。上表为保持不变的 `v1.0.0` 稳定交叉编码器包；`v2.2.0` 的 `u1-lm.bin` 与 `arm_general_u1_kl` ONNX 包见上方 v2.2.0 发布，`v2.1.0-experimental` 的 GRU 成品见 v2 段落。
 
 ## 预编译模型包（GitHub Release 资产）
 

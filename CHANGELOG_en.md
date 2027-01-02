@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.2.0 — 2027-01-02
+
+- Publish the `P1D-v4` frozen-selected `arm_general_u1_kl` GRU256 INT8 model as a GitHub Release (marked Latest): `u1-lm.bin` (`4,151,924` B, `RLU1`, pure C++ inference with zero ONNX Runtime) and the four-graph INT8 ONNX bundle `arm_general_u1_kl-gru256-int8-onnx-v2.2.0.zip`, plus `u1-lm.bin.manifest.json` and `SHA256SUMS`. The `v1.0.0` and `v2.1.0-experimental` tags, assets and notes remain unchanged.
+- New untouched blind set `v4_blind_eval` (1,000 sentences x 3 = 3,000 rows, 500 general + 500 dialogue, zero overlap with prior corpora, single post-freeze pass): `.gram` top1/top3/top8 `1505/1778/1882` -> INT8 `zero_broken` (beta=0.1, lambda=0.5) `1521/1841/1995` (+16/+63/+113; general +5, dialogue +11; clean +6 fixed / 0 broken); `clean_safe_max` (beta=0.25) `1537/1852/1988` (clean 5/5/0).
+- OnePlus 7 pure-C++ measurement (`scored-lm.cpp`, Debug, zero ORT): 13.7 ms cold load, RSS +4,376 KB (~+4.3 MiB), 56 queries p50 5.25 ms / p95 14.11 ms / max 20.28 ms, one 20 ms budget atomic fallback, `invalid=0`, no crash/ANR.
+- Preserved limits: raw `Sentence` accuracy 34.1% still trails `.gram` 44.6% and `Qwen2.5-1.5B` 59.4%; small quantization-boundary differences vs ORT (mean 0.00057 nats, max 0.0349; 3,000/3,000 blind menu agreement); T1/T2/T4 probes were not flipped; old out-of-domain benchmarks are diagnostics only (`heldout-v7` 213->214, `short` 23->22, `multi` 21->22, post-unblinded `lattice` 125->124); the model is an optional side-loaded file (`files/scored-lm/u1-lm.bin`), not bundled in the `rime-lince-android` APK.
+- License and provenance: the owner selected Apache-2.0 for the self-trained weights (consistent with the v2.1.0 grant); corpora `wikimedia/wikipedia` `20231101.zh` (CC-BY-SA-3.0 / GFDL), `silver/lccc` (MIT), AISHELL-1 custom speaker pool (Apache-2.0, not the official dev split), CrossWOZ (Apache-2.0), KdConv (Apache-2.0 per upstream repository root LICENSE; the internal v4 report mislabeled it MIT); offline teacher `Qwen/Qwen2.5-1.5B` (Apache-2.0, not redistributed); 5,483-entry character map; no corpora, chat logs, Qwen weights or runtime libraries are bundled.
+- Full numbers and limits: [`lm/reports/U1_V4_REPORT_2027-01-02.md`](lm/reports/U1_V4_REPORT_2027-01-02.md).
+
 ## v2.1.0-experimental — 2027-01-02
 
 - Publish actual independent GRU256/192/320 INT8 model bundles plus source tools; owner explicitly grants Apache-2.0 for these weights only, retaining separate map/tool notices.
